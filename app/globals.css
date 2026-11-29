@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "./styles/plan.css";
+@import "./styles/report.css";
+@import "./styles/profile.css";
 
 /* Wayfinding-sign system: asphalt signs, concrete ground, painted stall lines. */
 @theme {

@@ -10,6 +10,8 @@ import type { ClassEntry } from "@/lib/types";
 
 type PermitRow = { id: string; label: string; kind?: string };
 const PERMITS = rules.permits as PermitRow[];
+/** "2026-fall" → "Fall 2026", printed on the hang tag. */
+const TERM = rules.version.replace(/^(\d{4})-(\w)(\w*)$/, (_, y: string, a: string, b: string) => `${a.toUpperCase()}${b} ${y}`);
 /**
  * Residents whose assigned lot depends on a second choice: College Ave residents buy a
  * Livingston or Busch option; Cook/Douglass residents are assigned by residence hall.
@@ -78,6 +80,45 @@ function AnimatedPresence({ show, children }: { show: boolean; children: React.R
   );
 }
 
+type ImportResult = { tone: "ok" | "check" | "fail"; title: string; detail: string };
+
+/** Split a permit name the way a hang tag prints it: the campus big, the kind on a band below. */
+function tagParts(label: string): { name: string; kind: string } {
+  const m = label.match(/^(.+) (commuter|resident|secondary)$/i) ?? label.match(/^(.+) permit \((.+)\)$/) ?? label.match(/^(.+) \/ (.+)$/);
+  if (!m) return { name: label, kind: "" };
+  return { name: m[1], kind: m[2][0].toUpperCase() + m[2].slice(1) };
+}
+
+function Icon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+const ICON = {
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  warn: "M12 4l9 16H3zM12 10v4M12 17.5v.01",
+  error: "M12 3a9 9 0 100 18 9 9 0 000-18zM9 9l6 6M15 9l-6 6",
+  upload: "M12 16V4M7 9l5-5 5 5M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4",
+  plus: "M12 5v14M5 12h14",
+};
+
+/** A section's heading with how far along it is, in words and an icon. */
+function SectionHead({ id, title, done, status }: { id: string; title: string; done: boolean; status: React.ReactNode }) {
+  return (
+    <div className="profile-section-head">
+      <h2 id={id} className="text-[21px] font-bold leading-tight">
+        {title}
+      </h2>
+      <span className={`profile-status ${done ? "profile-status-done" : ""}`}>
+        {done && <Icon d={ICON.check} />}
+        {status}
+      </span>
+    </div>
+  );
+}
+
 /** Downscale to keep uploads small; output JPEG base64 without the data: prefix. */
 async function toJpegBase64(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
@@ -101,7 +142,8 @@ export default function Onboarding() {
   const [commute, setCommute] = useState("");
   const [classes, setClasses] = useState<ClassEntry[]>([]);
   const [importing, setImporting] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<ImportResult | null>(null);
+  const [confirmErase, setConfirmErase] = useState(false);
   const { buildings } = useBuildings();
 
   // Classes saved before buildings were resolved (or typed as a name) get matched once the list loads.
@@ -128,19 +170,23 @@ export default function Onboarding() {
       const imageBase64 = await toJpegBase64(file);
       const res = await api<{ classes: ClassEntry[]; unreadable: boolean }>("/api/schedule", { imageBase64, mimeType: "image/jpeg" });
       if (res.unreadable || !res.classes.length) {
-        setMsg("That image doesn't look like a class schedule. Try a clearer screenshot, or add classes by hand below.");
+        setMsg({ tone: "fail", title: "That image isn't a class schedule.", detail: "Try a sharper screenshot of your schedule, or add your classes by hand below." });
       } else {
         setClasses(res.classes);
         const toCheck = res.classes.filter(needsCheck).length;
+        const found = `Found ${res.classes.length} class${res.classes.length === 1 ? "" : "es"}.`;
         setMsg(
-          `Found ${res.classes.length} class${res.classes.length === 1 ? "" : "es"}. ` +
-            (toCheck
-              ? `${toCheck} need${toCheck === 1 ? "s" : ""} a quick check: we weren't sure about part of ${toCheck === 1 ? "it" : "them"}, so it's outlined in yellow below.`
-              : "Give the rooms and times a quick look below."),
+          toCheck
+            ? {
+                tone: "check",
+                title: `${found} ${toCheck} need${toCheck === 1 ? "s" : ""} a check.`,
+                detail: `We weren't sure about part of ${toCheck === 1 ? "it" : "them"}, so ${toCheck === 1 ? "it's" : "they're"} marked "Check this class" below.`,
+              }
+            : { tone: "ok", title: found, detail: "Give the rooms and times a quick look below." },
         );
       }
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg({ tone: "fail", title: "Your schedule didn't come through.", detail: `${(e as Error).message.replace(/\.$/, "")}. Try again, or add your classes by hand below.` });
     } finally {
       setImporting(false);
     }
@@ -154,30 +200,40 @@ export default function Onboarding() {
   };
 
   // The hang tag is small: show "Cook/Douglass resident", not the residence hall.
-  const permitLabel = pending
-    ? pending.label
-    : [primary, takesSecondary(primary) ? secondary : ""]
-        .filter(Boolean)
-        .map((id) => PERMITS.find((p) => p.id === id)?.label)
-        .filter(Boolean)
-        .join(" + ");
+  const primaryLabel = pending ? pending.label : (PERMITS.find((p) => p.id === primary)?.label ?? "");
+  const secondaryLabel = takesSecondary(primary) && secondary ? (PERMITS.find((p) => p.id === secondary)?.label ?? "") : "";
+  const tag = tagParts(primaryLabel);
+  const tagSize = tag.name.length > 10 ? "profile-tag-name-l" : tag.name.length > 6 ? "profile-tag-name-m" : "";
+  const toCheck = classes.filter(needsCheck).length;
+  const minutes = Number(commute);
 
   return (
-    <div className="onboarding space-y-7">
-      <div className="onboarding-step space-y-1" style={{ animationDelay: "0ms" }}>
+    <div className="profile space-y-6">
+      <div className="space-y-1">
         <h1 className="text-[27px] font-extrabold leading-tight">Your commute</h1>
-        <p className="text-muted">Three things, and the plan screen does the rest.</p>
+        <p className="text-muted">Fill these in once, top to bottom. The plan screen does the rest.</p>
       </div>
 
-      <section className="onboarding-step space-y-4" style={{ animationDelay: "70ms" }}>
-        <h2 className="text-[21px] font-bold">Permit</h2>
-        <div className="flex items-center gap-4">
-          {/* A hang tag showing the chosen permit. */}
-          <div className="permit-tag relative flex h-32 w-20 flex-none flex-col items-center justify-end overflow-hidden rounded-[8px] bg-scarlet px-2 pb-3 pt-8 text-center text-[11px] font-bold leading-tight text-white" aria-hidden>
-            <span className="absolute top-2 left-1/2 h-4 w-4 -translate-x-1/2 rounded-full bg-concrete" />
-            <span className="w-full break-words">{permitLabel || "No permit set"}</span>
-          </div>
-          <div className="flex-1 space-y-3">
+      <section className="profile-section" aria-labelledby="permit-head">
+        <SectionHead id="permit-head" title="Permit" done={!!permitId} status={permitId ? "Set" : pending ? "One more choice" : "Required"} />
+        <div className="flex items-start gap-4">
+          {/* The hang tag re-hangs whenever the permit changes. */}
+          {primaryLabel ? (
+            <div key={`${primaryLabel}|${secondaryLabel}`} className="profile-tag permit-tag" aria-hidden>
+              <div className="profile-tag-face">
+                <span className="profile-tag-org">Rutgers</span>
+                <span className="profile-tag-term">{TERM}</span>
+                <span className={`profile-tag-name ${tagSize}`}>{tag.name.replace("/", "/​")}</span>
+                {secondaryLabel && <span className="profile-tag-extra">and {secondaryLabel}</span>}
+                {tag.kind && <span className="profile-tag-kind">{tag.kind}</span>}
+              </div>
+            </div>
+          ) : (
+            <div className="profile-tag profile-tag-empty" aria-hidden>
+              <div className="profile-tag-face">No permit yet</div>
+            </div>
+          )}
+          <div className="min-w-0 flex-1 space-y-4">
             <label className="block space-y-1.5">
               <span className="text-[15px] font-semibold">Which permit do you have?</span>
               <select
@@ -199,31 +255,32 @@ export default function Onboarding() {
                 ))}
               </select>
             </label>
-            {permitLabel && <p className="permit-summary text-[13px] font-semibold text-muted">Selected: {permitLabel}</p>}
             {pending && (
               <label className="block space-y-1.5">
                 <span className="text-[15px] font-semibold">{pending.question}</span>
-                <select className="field" value={resident} onChange={(e) => setResident(e.target.value)}>
+                <select className="field" value={resident} onChange={(e) => setResident(e.target.value)} aria-describedby="resident-hint">
                   <option value="" disabled>Choose one</option>
                   {pending.items.map((i) => (
                     <option key={i.id} value={i.id}>{i.label}</option>
                   ))}
                 </select>
-                <span className="block text-[13px] text-muted">
-                  Your assigned lot is yours any time. From 5 PM to 12 AM on weekdays (and 6 AM to 12 AM on weekends) you can also use any student commuter lot.
+                <span id="resident-hint" className="profile-hint">
+                  Your assigned lot is yours any time. From 5 PM to 12 AM on weekdays, and 6 AM to 12 AM on weekends, you can also use any student commuter lot.
                 </span>
               </label>
             )}
             <AnimatedPresence show={takesSecondary(primary)}>
               <label className="block space-y-1.5">
                 <span className="text-[15px] font-semibold">Secondary permit (optional)</span>
-                <select className="field" value={secondary} onChange={(e) => setSecondary(e.target.value)}>
+                <select className="field" value={secondary} onChange={(e) => setSecondary(e.target.value)} aria-describedby="secondary-hint">
                   <option value="">None</option>
                   {SECONDARIES.filter((p) => campusOf(p.id) !== campusOf(primary)).map((p) => (
                     <option key={p.id} value={p.id}>{p.label}</option>
                   ))}
                 </select>
-                <span className="block text-[13px] text-muted">A secondary lets you park on another campus 10 AM – 12 AM on weekdays. College Ave has no secondary.</span>
+                <span id="secondary-hint" className="profile-hint">
+                  A secondary lets you park on another campus from 10 AM to 12 AM on weekdays. College Ave has no secondary.
+                </span>
               </label>
             </AnimatedPresence>
           </div>
@@ -231,24 +288,55 @@ export default function Onboarding() {
       </section>
 
       <AnimatedPresence show={drivesIn(primary)}>
-        <section className="onboarding-step space-y-4" style={{ animationDelay: "140ms" }}>
-          <h2 className="text-[21px] font-bold">Drive time</h2>
-          <label className="block">
-            <span className="block text-[15px] font-semibold">How many minutes is your usual drive to campus?</span>
-            <input className="field mt-3 max-w-40 tabular-nums" inputMode="numeric" value={commute} onChange={(e) => setCommute(e.target.value.replace(/\D/g, ""))} placeholder="25" />
+        <section className="profile-section" aria-labelledby="drive-head">
+          <SectionHead id="drive-head" title="Drive time" done={minutes > 0} status={minutes > 0 ? `${minutes} min` : "Optional"} />
+          <label htmlFor="commute-min" className="block text-[15px] font-semibold">
+            How long is your usual drive to campus?
           </label>
-          <p className="text-[13px] text-muted">Optional. With it, the plan screen tells you when to leave home.</p>
+          <div className="mt-2 flex items-center gap-2.5">
+            <input
+              id="commute-min"
+              className="field max-w-28 tabular-nums"
+              inputMode="numeric"
+              value={commute}
+              onChange={(e) => setCommute(e.target.value.replace(/\D/g, ""))}
+              placeholder="25"
+              aria-describedby="commute-hint"
+            />
+            <span className="font-semibold text-muted">minutes</span>
+          </div>
+          <p id="commute-hint" className="profile-hint mt-2">
+            With it, the plan screen tells you when to leave home.
+          </p>
         </section>
       </AnimatedPresence>
 
-      <section className="onboarding-step space-y-3" style={{ animationDelay: "210ms" }}>
-        <div className="space-y-1">
-          <h2 className="text-[21px] font-bold">Classes</h2>
-          <p className="text-[15px] text-muted">
-            Upload a screenshot of your schedule and Gemini reads each class&apos;s room, campus and times, so the plan screen can find parking near the right building. Or add classes by hand. The image isn&apos;t saved, and your classes stay on this phone.
+      <section className="profile-section space-y-3" aria-labelledby="classes-head">
+        <div>
+          <SectionHead
+            id="classes-head"
+            title="Classes"
+            done={classes.length > 0 && !toCheck}
+            status={
+              toCheck ? (
+                <>
+                  <Icon d={ICON.warn} />
+                  {toCheck} to check
+                </>
+              ) : classes.length ? (
+                `${classes.length} class${classes.length === 1 ? "" : "es"}`
+              ) : (
+                "Optional"
+              )
+            }
+          />
+          <p className="-mt-1 max-w-prose text-[15px] text-muted">
+            Upload a screenshot of your schedule and Gemini reads each class&apos;s room, campus and times, so the plan screen finds parking near the right
+            building. The image isn&apos;t saved, and your classes stay on this phone.
           </p>
         </div>
-        <label className={`btn btn-primary w-full cursor-pointer ${importing ? "opacity-60" : ""}`}>
+        <label className="profile-upload btn btn-quiet" data-busy={importing || undefined}>
+          <Icon d={ICON.upload} className="h-5 w-5" />
           {importing ? "Reading your schedule…" : "Upload a schedule screenshot"}
           <input
             type="file"
@@ -258,37 +346,80 @@ export default function Onboarding() {
             onChange={(e) => e.target.files?.[0] && importSchedule(e.target.files[0])}
           />
         </label>
-        {msg && <p className="text-[15px]">{msg}</p>}
+        {importing && (
+          <div role="status" className="space-y-1.5">
+            <div className="stall-line-marching" aria-hidden />
+            <p className="text-[14px] text-muted">Gemini is reading the rooms and times. This takes a few seconds.</p>
+          </div>
+        )}
+        {msg && !importing && (
+          <div className={`profile-result profile-result-${msg.tone}`} role={msg.tone === "fail" ? "alert" : "status"}>
+            <Icon d={msg.tone === "ok" ? ICON.check : msg.tone === "check" ? ICON.warn : ICON.error} className="h-5 w-5" />
+            <p>
+              <span className="font-bold">{msg.title}</span> <span className={msg.tone === "check" ? "" : "text-muted"}>{msg.detail}</span>
+            </p>
+          </div>
+        )}
 
         <ClassEditor classes={classes} onChange={setClasses} buildings={buildings} />
         <button type="button" className="btn btn-quiet w-full" onClick={() => setClasses((cs) => [...cs, { ...EMPTY_CLASS }])}>
-          + Add a class by hand
+          <Icon d={ICON.plus} className="h-5 w-5" />
+          Add a class by hand
         </button>
       </section>
 
-      <div className="onboarding-step space-y-3 border-t border-line pt-5" style={{ animationDelay: "280ms" }}>
+      <div className="profile-save space-y-1.5">
         <button className="btn btn-primary w-full" disabled={!permitId} onClick={save}>
           Save and see my plan
         </button>
-        {!permitId && <p className="text-[13px] text-muted">Choose a permit to continue.</p>}
-        {classes.some(needsCheck) && (
-          <p className="text-[13px] font-semibold">
-            {classes.filter(needsCheck).length} class{classes.filter(needsCheck).length === 1 ? " still needs" : "es still need"} a check (outlined in yellow). You can save now and fix {classes.filter(needsCheck).length === 1 ? "it" : "them"} later, but the plan may send you to the wrong building.
-          </p>
+        {!permitId ? (
+          <p className="text-center text-[13px] text-muted">Choose your permit above to save.</p>
+        ) : (
+          toCheck > 0 && (
+            <p className="flex items-start justify-center gap-1.5 text-center text-[13px] font-semibold">
+              <Icon d={ICON.warn} className="mt-0.5 h-4 w-4 flex-none" />
+              <span>
+                {toCheck} class{toCheck === 1 ? " still needs" : "es still need"} a check. You can save now, but the plan may pick the wrong building.
+              </span>
+            </p>
+          )
         )}
+      </div>
+
+      <div className="space-y-1 border-t border-line pt-4">
         <p className="text-[13px] text-muted">
           ParkSmart doesn&apos;t track your location or ask for your name or student ID.{" "}
-          <a href="/privacy" className="link">How your data is handled</a>
+          <a href="/privacy" className="link">
+            How your data is handled
+          </a>
         </p>
-        <button
-          className="text-[13px] font-semibold text-muted underline"
-          onClick={() => {
-            clearProfile();
-            window.location.reload();
-          }}
-        >
-          Erase my data on this phone
-        </button>
+        {confirmErase ? (
+          <div className="space-y-2 pt-1" role="group" aria-labelledby="erase-q">
+            <p id="erase-q" className="text-[15px]">
+              <span className="font-bold">Erase everything on this phone?</span>{" "}
+              <span className="text-muted">This clears your permit, drive time, classes, anonymous ID and check-in settings. It can&apos;t be undone.</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="profile-danger"
+                onClick={() => {
+                  clearProfile();
+                  window.location.reload();
+                }}
+              >
+                Yes, erase
+              </button>
+              <button type="button" className="btn btn-quiet !min-h-11 !py-2 text-[15px]" autoFocus onClick={() => setConfirmErase(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="profile-quiet-btn" onClick={() => setConfirmErase(true)}>
+            Erase my data on this phone
+          </button>
+        )}
       </div>
     </div>
   );

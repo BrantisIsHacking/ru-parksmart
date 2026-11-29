@@ -1,0 +1,372 @@
+/* profile tab styles. Imported from app/globals.css. Uses the tokens defined there. */
+@layer components {
+  /* Fields on this screen pick up the curb colour while you type in them. */
+  .profile .field {
+    transition: border-color 160ms ease;
+  }
+  .profile .field:focus {
+    border-color: var(--color-curb);
+  }
+
+  /* Sections a student fills top to bottom, divided like the rows of a posted sign. */
+  .profile-section {
+    border-top: 1px solid var(--color-line);
+    padding-top: 1.25rem;
+  }
+  .profile-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .profile-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+  .profile-status-done {
+    color: var(--color-ink);
+  }
+  .profile-status-done svg {
+    color: var(--color-go);
+  }
+
+  /* The hang tag: the one bold thing on this screen. */
+  .profile-tag {
+    position: relative;
+    flex: none;
+    width: 7rem;
+    height: 11rem;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--color-scarlet);
+    color: #fff;
+  }
+  /* The hanger slot: a hole with a slit up to the top edge. */
+  .profile-tag::before {
+    content: "";
+    position: absolute;
+    top: 0.65rem;
+    left: 50%;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 999px;
+    background: var(--color-concrete);
+    transform: translateX(-50%);
+  }
+  .profile-tag::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 3px;
+    height: 0.9rem;
+    background: var(--color-concrete);
+    transform: translateX(-50%);
+  }
+  .profile-tag-face {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    border: 1.5px solid rgb(255 255 255 / 0.9);
+    border-radius: 7px;
+    padding: 1.6rem 0.35rem 0.5rem;
+    text-align: center;
+  }
+  .profile-tag-org {
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .profile-tag-term {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    opacity: 0.85;
+  }
+  .profile-tag-name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    font-weight: 900;
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .profile-tag-name-m {
+    font-size: 18px;
+  }
+  .profile-tag-name-l {
+    font-size: 15px;
+    line-height: 1.08;
+  }
+  .profile-tag-kind {
+    margin: 0 -0.35rem -0.5rem;
+    padding: 0.25rem 0.2rem 0.2rem;
+    border-radius: 0 0 5px 5px;
+    background: #fff;
+    color: var(--color-scarlet);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .profile-tag-extra {
+    margin-bottom: 0.35rem;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  /* No permit yet: an outline where the tag will hang. */
+  .profile-tag-empty {
+    background: transparent;
+    color: var(--color-muted);
+    border: 1.5px dashed var(--color-line);
+  }
+  .profile-tag-empty .profile-tag-face {
+    border-color: transparent;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  /* Small helper lines under a field. */
+  .profile-hint {
+    display: block;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--color-muted);
+  }
+
+  /* Upload: a quiet button that shows keyboard focus on its hidden file input. */
+  .profile-upload {
+    cursor: pointer;
+    width: 100%;
+  }
+  .profile-upload:focus-within {
+    outline: 3px solid var(--color-curb);
+    outline-offset: 2px;
+  }
+  .profile-upload[data-busy] {
+    cursor: progress;
+    opacity: 0.6;
+  }
+
+  /* Import result, styled by outcome. */
+  .profile-result {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    padding: 0.75rem 0.9rem;
+    border-radius: 8px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .profile-result svg {
+    flex: none;
+    margin-top: 0.1rem;
+  }
+  .profile-result-ok {
+    background: var(--color-slab);
+    border: 1px solid var(--color-line);
+    border-left: 4px solid var(--color-go);
+  }
+  .profile-result-ok svg {
+    color: var(--color-go);
+  }
+  .profile-result-check {
+    background: var(--color-curb);
+    color: #2a2e33;
+  }
+  .profile-result-fail {
+    background: var(--color-slab);
+    border: 1px solid rgb(204 0 51 / 0.4);
+  }
+  .profile-result-fail svg {
+    color: var(--color-scarlet);
+  }
+
+  /* One class, as a card. */
+  .profile-class {
+    padding: 0.85rem;
+  }
+  .profile-class-check {
+    border: 2px solid var(--color-curb);
+  }
+  .profile-class-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: -0.35rem -0.35rem 0 0;
+  }
+  .profile-remove {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    padding: 0 0.6rem;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  @media (hover: hover) {
+    .profile-remove:hover {
+      background: var(--color-concrete);
+      color: var(--color-scarlet);
+    }
+  }
+
+  .profile-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.5rem;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  /* A field the schedule reader wasn't sure about: outline plus a word, never colour alone. */
+  .profile-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0 0.35rem;
+    border-radius: 4px;
+    background: var(--color-curb);
+    color: #2a2e33;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.5;
+  }
+  .profile-flagged {
+    border-color: var(--color-curb);
+    box-shadow: 0 0 0 1.5px var(--color-curb);
+  }
+
+  .profile-days {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.375rem;
+    border-radius: 8px;
+  }
+  @media (max-width: 359px) {
+    .profile-days {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .profile-day {
+    min-height: 44px;
+    border-radius: 6px;
+    border: 1.5px solid var(--color-line);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+  .profile-day[aria-pressed="true"] {
+    background: var(--color-asphalt);
+    border-color: var(--color-asphalt);
+    color: var(--color-on-sign);
+  }
+
+  .profile-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  /* Save stays in reach above the bottom nav. */
+  .profile-save {
+    position: sticky;
+    bottom: 4.75rem;
+    z-index: 10;
+    margin-top: 1.5rem;
+    padding: 0.5rem 0;
+    background: var(--color-concrete);
+  }
+
+  .profile-quiet-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .profile-danger {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1.5px solid var(--color-scarlet);
+    border-radius: 8px;
+    color: var(--color-scarlet);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .profile-error {
+    color: var(--color-scarlet);
+  }
+  @media (prefers-color-scheme: dark) {
+    .profile-error {
+      color: #ff7a94;
+    }
+    .profile-danger {
+      border-color: #ff5c7d;
+      color: #ff7a94;
+    }
+  }
+
+  /* Privacy page: a readable measure with clear section breaks. */
+  .profile-prose {
+    max-width: 38rem;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  .profile-prose section {
+    border-top: 1px solid var(--color-line);
+    padding-top: 1.25rem;
+  }
+  .profile-prose h2 {
+    margin-bottom: 0.5rem;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .profile-prose p,
+  .profile-prose li {
+    max-width: 62ch;
+  }
+  .profile-prose ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .profile-prose li + li {
+    margin-top: 0.4rem;
+  }
+  .profile-prose li::marker {
+    color: var(--color-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .profile .field {
+      transition: none;
+    }
+  }
+}

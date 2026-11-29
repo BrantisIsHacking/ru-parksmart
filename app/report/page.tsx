@@ -3,15 +3,23 @@ import { useEffect, useState } from "react";
 import { Evidence } from "@/components/Evidence";
 import { LotMapPicker } from "@/components/LotMapPicker";
 import { LotPicker, lotParts, type PickerRow } from "@/components/LotPicker";
-import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client/identity";
 import { getPending } from "@/lib/client/checkin";
+import { STATUS_LABEL } from "@/lib/client/format";
 import { useProfile } from "@/lib/client/profile";
 import lotsData from "@/data/lots.json";
 import { CAMPUS_LABEL } from "@/lib/campus";
 import type { Campus, Lot, LotEstimate, ReportValue } from "@/lib/types";
 
 const LOTS = lotsData.lots as Lot[];
+
+function CheckIcon({ size = 20, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
 
 export default function Report() {
   const [profile] = useProfile();
@@ -24,6 +32,8 @@ export default function Report() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LotEstimate | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The value last tapped: shows which button is sending, and lets "Try again" resend it. */
+  const [lastValue, setLastValue] = useState<ReportValue | null>(null);
 
   // Start from the lot the student just chose (link from the plan, or their current trip), else their last lot.
   useEffect(() => {
@@ -64,6 +74,7 @@ export default function Report() {
 
   const send = async (value: ReportValue) => {
     if (!lotId) return;
+    setLastValue(value);
     setBusy(true);
     setError(null);
     try {
@@ -88,18 +99,19 @@ export default function Report() {
   const lot = row?.lot;
   // Open the campus tab of the current lot, or of the first lot the permit allows.
   const initialCampus: Campus = lot?.campus ?? rows.find((r) => r.allowed)?.lot.campus ?? "college_ave";
+  const sending = (v: ReportValue) => busy && lastValue === v;
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-[27px] font-extrabold leading-tight">How full is the lot?</h1>
-        <p className="text-muted">One tap once you&apos;ve parked. Reports are anonymous and update the lot for the next driver.</p>
+        <p className="text-muted">Tap once after you park. Reports are anonymous and update the lot for the next driver.</p>
       </div>
 
       {lot && !picking ? (
-        <section className="sign">
+        <section className="sign" aria-label="Lot you're reporting">
           <div className="sign-face flex items-center gap-4">
-            <span className="grid h-16 min-w-16 place-items-center rounded-[10px] border-2 border-on-sign px-2 text-[26px] font-black leading-none">
+            <span className="report-plate report-plate-sign" aria-hidden>
               {lotParts(lot.name).number}
             </span>
             <span className="min-w-0 flex-1">
@@ -108,31 +120,42 @@ export default function Report() {
               <span className="block text-[13px] text-on-sign-muted">{CAMPUS_LABEL[lot.campus]}</span>
             </span>
             {!result && (
-              <button className="btn btn-on-sign min-h-10 px-3 text-[15px]" onClick={() => setPicking(true)}>
+              <button
+                type="button"
+                className="btn btn-on-sign !min-h-11 flex-none !px-3 !py-2 text-[15px]"
+                aria-label="Change lot"
+                disabled={busy}
+                onClick={() => setPicking(true)}
+              >
                 Change
               </button>
             )}
           </div>
         </section>
       ) : (
-        <section className="space-y-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[17px] font-bold">Which lot did you park in?</h2>
+        <section className="space-y-3" aria-labelledby="report-pick">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="report-pick" className="text-[19px] font-bold leading-tight">
+              Which lot did you park in?
+            </h2>
             {lot && (
-              <button className="link text-[15px]" onClick={() => setPicking(false)}>
+              <button type="button" className="btn btn-quiet !min-h-11 flex-none !px-3 !py-2 text-[15px]" onClick={() => setPicking(false)}>
                 Cancel
               </button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-slab p-1 ring-1 ring-line" role="tablist" aria-label="Choose lot from">
+          <div className="report-seg grid-cols-2" role="group" aria-label="Choose a lot from">
             {(["list", "map"] as const).map((m) => (
-              <button
-                key={m}
-                role="tab"
-                aria-selected={pickMode === m}
-                className={`min-h-10 rounded-[7px] text-[15px] font-bold ${pickMode === m ? "bg-asphalt text-on-sign" : "text-muted"}`}
-                onClick={() => choosePickMode(m)}
-              >
+              <button key={m} type="button" className="report-seg-btn" aria-pressed={pickMode === m} onClick={() => choosePickMode(m)}>
+                {m === "list" ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+                    <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden>
+                    <path d="m3 6 6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5zM9 3.5V18M15 6v14.5" />
+                  </svg>
+                )}
                 {m === "list" ? "List" : "Map"}
               </button>
             ))}
@@ -146,39 +169,86 @@ export default function Report() {
       )}
 
       {lot && !picking && !result && (
-        <div className="grid grid-cols-2 gap-3">
-          {/* The buttons use the same stall paint as the status swatches. */}
+        <div className="grid grid-cols-2 gap-3" role="group" aria-label={`How full is ${lot.name}?`}>
+          {/* Stall paint, as in the status swatches: red hatched for crowded, solid green for open. */}
           <button
-            className="flex h-36 flex-col items-start justify-end gap-1 rounded-[10px] border-[3px] border-scarlet p-4 text-left disabled:opacity-55"
-            style={{ background: "repeating-linear-gradient(135deg, rgb(204 0 51 / 0.14) 0 10px, transparent 10px 20px)" }}
+            type="button"
+            className="report-stall report-stall-crowded"
             disabled={busy}
+            data-sending={sending("crowded")}
+            aria-busy={sending("crowded")}
             onClick={() => send("crowded")}
           >
-            <span className="text-[21px] font-extrabold">Crowded</span>
-            <span className="text-[13px] text-muted">Hard to find a space</span>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-scarlet" aria-hidden>
+              <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
+              <path d="m8.5 8.5 7 7M15.5 8.5l-7 7" />
+            </svg>
+            <span className="block space-y-1">
+              <span className="report-stall-title block">Crowded</span>
+              <span className="report-stall-sub block">{sending("crowded") ? "Sending" : "Hard to find a space"}</span>
+              {sending("crowded") && <span className="report-stall-busy block" aria-hidden />}
+            </span>
           </button>
           <button
-            className="flex h-36 flex-col items-start justify-end gap-1 rounded-[10px] bg-go p-4 text-left text-white disabled:opacity-55"
+            type="button"
+            className="report-stall report-stall-open"
             disabled={busy}
+            data-sending={sending("spaces_open")}
+            aria-busy={sending("spaces_open")}
             onClick={() => send("spaces_open")}
           >
-            <span className="text-[21px] font-extrabold">Spaces open</span>
-            <span className="text-[13px] text-white/85">Easy to find one</span>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
+              <path d="m8 12.5 3 3 5-6.5" />
+            </svg>
+            <span className="block space-y-1">
+              <span className="report-stall-title block">Spaces open</span>
+              <span className="report-stall-sub block">{sending("spaces_open") ? "Sending" : "Easy to find one"}</span>
+              {sending("spaces_open") && <span className="report-stall-busy block" aria-hidden />}
+            </span>
           </button>
+          <p className="sr-only" role="status">
+            {busy ? `Sending your report for ${lot.name}` : ""}
+          </p>
         </div>
       )}
 
-      {error && <p className="panel panel-pad border-scarlet text-[15px]">{error}</p>}
+      {error && !busy && (
+        <div className="panel panel-pad flex flex-wrap items-center justify-between gap-3 border-scarlet/40" role="alert">
+          <p className="text-[15px]">
+            <span className="font-bold">Your report didn&apos;t send.</span>{" "}
+            {/* Server errors are written as sentences; raw network failures ("Failed to fetch") are not. */}
+            <span className="text-muted">{/[.!?]$/.test(error) ? error : "Check your connection and try again."}</span>
+          </p>
+          {lastValue && (
+            <button type="button" className="btn btn-quiet !min-h-11 !px-3 !py-2 text-[15px]" onClick={() => send(lastValue)}>
+              Try again
+            </button>
+          )}
+        </div>
+      )}
 
       {result && lot && (
-        <section className="settle panel panel-pad space-y-2">
-          <p className="text-[17px] font-bold">Reported. {lot.name} now shows</p>
-          <StatusBadge status={result.status} size="lg" />
-          <Evidence estimate={result} />
-          <div className="flex gap-4 pt-1">
-            <a href="/" className="link text-[15px]">Back to your plan</a>
+        <section className="settle panel panel-pad report-result space-y-4" role="status" aria-labelledby="report-done">
+          <p id="report-done" className="flex items-center gap-2 text-[15px] font-bold">
+            <CheckIcon className="flex-none text-go" />
+            Report sent. Thanks for helping the next driver.
+          </p>
+          <div className="space-y-2 border-t border-line pt-4">
+            <p className="text-[15px] text-muted">{lot.name} now shows</p>
+            <p className="flex items-center gap-3 text-[26px] font-extrabold leading-tight">
+              <span className={`swatch swatch-${result.status} report-swatch-lg`} aria-hidden />
+              {STATUS_LABEL[result.status]}
+            </p>
+            <Evidence estimate={result} />
+          </div>
+          <div className="grid gap-2 min-[400px]:grid-cols-2">
+            <a href="/" className="btn btn-primary">
+              Back to your plan
+            </a>
             <button
-              className="link text-[15px]"
+              type="button"
+              className="btn btn-quiet"
               onClick={() => {
                 setResult(null);
                 setPicking(true);

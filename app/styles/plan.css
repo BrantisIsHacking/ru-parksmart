@@ -1,0 +1,142 @@
+/* plan tab styles. Imported from app/globals.css. Uses the tokens defined there. */
+@layer components {
+  /* A lot number painted in its stall: three lines, open to the aisle. */
+  .plan-stall {
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-width: 2.75rem;
+    height: 2.5rem;
+    padding: 0 0.3rem;
+    border: 2px solid var(--color-muted);
+    border-top: 0;
+    border-radius: 0 0 4px 4px;
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+  .plan-stall-wide {
+    font-size: 11.5px;
+  }
+  .plan-stall-off {
+    border-style: dashed;
+    color: var(--color-muted);
+  }
+  .plan-stall-lg {
+    min-width: 3.5rem;
+    height: 3.25rem;
+    font-size: 21px;
+    border-width: 3px;
+    border-color: var(--color-ink);
+  }
+
+  /* A whole row is one tap target, like Ask's suggestions. */
+  .plan-row {
+    display: flex;
+    width: 100%;
+    min-height: 56px;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.7rem 1rem;
+    text-align: left;
+  }
+  @media (hover: hover) {
+    .plan-row:hover {
+      background: var(--color-concrete);
+    }
+  }
+  .plan-chevron {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: none;
+    color: var(--color-muted);
+  }
+
+  /* Quiet sentence-case group heading. */
+  .plan-group-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+
+  .plan-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 44px;
+    margin-left: -0.5rem;
+    padding: 0 0.75rem 0 0.4rem;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  @media (hover: hover) {
+    .plan-back:hover {
+      background: var(--color-slab);
+    }
+  }
+
+  /* Map chips: campus jumps and the "My classes" layer toggle. */
+  .plan-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-slab);
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  }
+  .plan-chip-class[aria-pressed="true"] {
+    border-color: #6b3fb8;
+    background: #6b3fb8;
+    color: #fff;
+  }
+
+  /* Your classes in a building: the same purple tag as the map. */
+  .plan-class {
+    position: relative;
+    padding-left: 1.15rem;
+  }
+  .plan-class::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 4px;
+    border-radius: 0 2px 2px 0;
+    background: #6b3fb8;
+  }
+  @media (prefers-color-scheme: dark) {
+    .plan-class::before {
+      background: #a585e0;
+    }
+  }
+
+  .plan-details > summary {
+    list-style: none;
+  }
+  .plan-details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .plan-details[open] .plan-disclose {
+    transform: rotate(90deg);
+  }
+  .plan-disclose {
+    transition: transform 160ms ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .plan-disclose {
+      transition: none;
+    }
+  }
+}

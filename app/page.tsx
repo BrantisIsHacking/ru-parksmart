@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckinCard } from "@/components/CheckinCard";
 import { CheckinOptIn } from "@/components/CheckinOptIn";
 import { Evidence } from "@/components/Evidence";
+import { lotParts } from "@/components/LotPicker";
 import { MapView } from "@/components/MapView";
 import type { ClassMark, MapFocus, MapLotRow, MapRoute, MapSelection } from "@/components/mapTypes";
 import { SatisfactionPrompt } from "@/components/SatisfactionPrompt";
@@ -391,51 +392,72 @@ export default function Home() {
               aria-label="Search buildings, building codes or lots"
             />
             {query && (
-              <button className="px-3 text-[20px] text-muted" aria-label="Clear search" onClick={() => setQuery("")}>
-                ×
+              <button className="grid h-11 w-11 flex-none place-items-center text-muted" aria-label="Clear search" onClick={() => setQuery("")}>
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
               </button>
             )}
           </div>
           {searchOpen && results && (
-            <ul className="panel mt-1.5 max-h-[50dvh] overflow-y-auto shadow-lg">
-              {results.buildings.map((b) => (
-                <li key={b.id}>
-                  <button className="w-full px-4 py-2.5 text-left hover:bg-concrete" onClick={() => { selectBuilding(b.id, true); setQuery(b.name); }}>
-                    <span className="font-semibold">{b.name}</span>
-                    <span className="block text-[13px] text-muted">
-                      {[b.code, CAMPUS_LABEL[b.campus], b.address].filter(Boolean).join(" · ")}
-                    </span>
-                  </button>
-                </li>
-              ))}
-              {results.lots.map((l) => (
-                <li key={l.id}>
-                  <button className="w-full px-4 py-2.5 text-left hover:bg-concrete" onClick={() => { selectLot(l.id, true); setQuery(l.name); }}>
-                    <span className="font-semibold">{l.name}</span>
-                    <span className="block text-[13px] text-muted">Parking · {CAMPUS_LABEL[l.campus]}</span>
-                  </button>
-                </li>
-              ))}
-              {!results.buildings.length && !results.lots.length && <li className="px-4 py-3 text-[15px] text-muted">No matches. Try the code from your schedule, like TIL or ARC.</li>}
-            </ul>
+            <div className="panel mt-1.5 max-h-[50dvh] overflow-y-auto shadow-lg">
+              {results.buildings.length > 0 && (
+                <section aria-label="Buildings">
+                  <h2 className="plan-group-label px-4 pt-2.5 pb-1" aria-hidden>Buildings</h2>
+                  <ul>
+                    {results.buildings.map((b) => (
+                      <li key={b.id}>
+                        <button className="plan-row !min-h-[52px] !py-2" onClick={() => { selectBuilding(b.id, true); setQuery(b.name); }}>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2">
+                              <span className="font-semibold">{b.name}</span>
+                              {b.code && <span className="src-chip !cursor-auto">{b.code}</span>}
+                            </span>
+                            <span className="block text-[13px] text-muted">{[CAMPUS_LABEL[b.campus], b.address].filter(Boolean).join(", ")}</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {results.lots.length > 0 && (
+                <section aria-label="Parking lots" className={results.buildings.length ? "border-t border-line" : ""}>
+                  <h2 className="plan-group-label px-4 pt-2.5 pb-1" aria-hidden>Parking lots</h2>
+                  <ul>
+                    {results.lots.map((l) => (
+                      <li key={l.id}>
+                        <button className="plan-row !min-h-[52px] !py-2" onClick={() => { selectLot(l.id, true); setQuery(l.name); }}>
+                          <LotStall name={l.name} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">{l.name}</span>
+                            <span className="block text-[13px] text-muted">{CAMPUS_LABEL[l.campus]}</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {!results.buildings.length && !results.lots.length && (
+                <p className="px-4 py-3 text-[15px] text-muted">No matches. Try the code from your schedule, like TIL or ARC.</p>
+              )}
+            </div>
           )}
           {!(searchOpen && results) && (
             <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
               {myClasses.length > 0 && (
-                <button
-                  className={`flex-none rounded-full border px-3 py-1.5 text-[14px] font-bold shadow-sm ${showClasses ? "border-[#6b3fb8] bg-[#6b3fb8] text-white" : "border-line bg-slab"}`}
-                  aria-pressed={showClasses}
-                  onClick={toggleClasses}
-                >
+                <button className="plan-chip plan-chip-class" aria-pressed={showClasses} onClick={toggleClasses}>
+                  {showClasses && (
+                    <svg viewBox="0 0 16 16" className="-ml-1 h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M3 8.5l3 3 7-7" />
+                    </svg>
+                  )}
                   My classes
                 </button>
               )}
               {CAMPUS_ORDER.map((c) => (
-                <button
-                  key={c}
-                  className="flex-none rounded-full border border-line bg-slab px-3 py-1.5 text-[14px] font-bold shadow-sm"
-                  onClick={() => flyTo({ bounds: CAMPUS_BOUNDS[c] })}
-                >
+                <button key={c} className="plan-chip" onClick={() => flyTo({ bounds: CAMPUS_BOUNDS[c] })}>
                   {CAMPUS_LABEL[c]}
                 </button>
               ))}
@@ -452,7 +474,7 @@ export default function Home() {
         aria-label="Trip plan"
       >
         <button
-          className="flex-none py-2 md:hidden"
+          className="-mb-2 flex h-11 flex-none items-center md:hidden"
           onClick={() => setSheet((s) => (s === "full" ? "peek" : "full"))}
           aria-label={sheet === "full" ? "Shrink panel" : "Expand panel"}
         >
@@ -465,12 +487,14 @@ export default function Home() {
             <SatisfactionPrompt onDone={() => updateProfile({ ratedSatisfaction: true })} />
           )}
           {error && (
-            <p className="panel panel-pad border-scarlet text-[15px]">
-              {error}{" "}
-              <button className="link" onClick={() => load()}>
-                Try again
+            <div className="panel panel-pad flex flex-wrap items-center justify-between gap-3 border-scarlet/40" role="alert">
+              <p className="text-[15px]">
+                <span className="font-bold">Your plan didn&apos;t load.</span> <span className="text-muted">{error}</span>
+              </p>
+              <button type="button" className="btn btn-quiet !min-h-11 !px-3 !py-2 text-[15px]" onClick={() => load()} disabled={loading}>
+                {loading ? "Trying…" : "Try again"}
               </button>
-            </p>
+            </div>
           )}
 
           {view === "lot" && selectedLotRow && (
@@ -485,9 +509,10 @@ export default function Home() {
           {view === "place" && (selectedBuilding || selection?.kind === "point") && (
             <PlaceDetail
               title={selectedBuilding?.name ?? "Dropped pin"}
+              code={selectedBuilding?.code}
               subtitle={
                 selectedBuilding
-                  ? [selectedBuilding.code, CAMPUS_LABEL[selectedBuilding.campus], selectedBuilding.address].filter(Boolean).join(" · ")
+                  ? [CAMPUS_LABEL[selectedBuilding.campus], selectedBuilding.address].filter(Boolean).join(", ")
                   : "Plan a trip to this spot"
               }
               time={placeTime}
@@ -596,24 +621,30 @@ export default function Home() {
                 <section className="space-y-2">
                   <div>
                     <h2 className="text-[17px] font-bold">Other lots your permit allows</h2>
-                    <p className="text-[13px] text-muted">How full each lot is likely to be when you&apos;d arrive.</p>
+                    <p className="text-[14px] text-muted">How full each lot is likely to be when you&apos;d arrive.</p>
                   </div>
                   {groupByCampus(
                     plan.alternatives.map((o) => ({ ...o, campus: rowFor(o.lotId)?.lot.campus ?? "college_ave" })),
                   ).map((g) => (
-                    <div key={g.campus} className="space-y-1">
-                      <h3 className="text-[13px] font-bold uppercase tracking-wide text-muted">{g.label}</h3>
-                      <ul className="panel">
+                    <div key={g.campus} className="space-y-1.5">
+                      <h3 className="plan-group-label">{g.label}</h3>
+                      <ul className="panel overflow-hidden">
                         {g.items.map((o) => (
-                          <li key={o.lotId} className="space-y-1 border-t border-line px-4 py-3 first:border-t-0">
-                            <div className="flex items-baseline justify-between gap-3">
-                              <button className="text-left font-bold" onClick={() => selectLot(o.lotId, true)}>{o.lotName}</button>
-                              <StatusBadge status={o.status} />
-                            </div>
-                            <p className="text-[14px] text-muted">{routeSentence(o)}</p>
-                            <button className="link text-[15px]" onClick={() => choose(o)}>
-                              Park here instead
+                          <li key={o.lotId} className="border-t border-line first:border-t-0">
+                            <button className="plan-row items-start pb-1.5" onClick={() => selectLot(o.lotId, true)}>
+                              <LotStall name={o.lotName} />
+                              <span className="min-w-0 flex-1 space-y-1">
+                                <span className="block font-bold leading-snug">{o.lotName}</span>
+                                <StatusBadge status={o.status} />
+                                <span className="block text-[14px] leading-snug text-muted">{routeSentence(o)}</span>
+                              </span>
+                              <ChevronRight className="plan-chevron mt-0.5" />
                             </button>
+                            <div className="pb-3 pl-[4.6rem] pr-4">
+                              <button className="btn btn-quiet !min-h-11 !px-3 !py-2 text-[15px]" onClick={() => choose(o)}>
+                                Park here instead
+                              </button>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -645,15 +676,18 @@ function LotDetail({
   const status = row.estimate?.status ?? "gray";
   return (
     <section className="space-y-3">
-      <button className="link text-[15px]" onClick={onBack}>
-        ← Back to your plan
-      </button>
-      <div>
-        <p className="text-[13px] font-bold uppercase tracking-wide text-muted">{CAMPUS_LABEL[row.lot.campus]} · Parking</p>
-        <h1 className="text-[24px] font-extrabold leading-tight">{row.lot.name}</h1>
+      <BackButton onClick={onBack} />
+      <div className="flex items-center gap-3.5">
+        <LotStall name={row.lot.name} lg off={row.allowed === false} />
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-extrabold leading-tight">{row.lot.name}</h1>
+          <p className="text-[14px] text-muted">Parking on {CAMPUS_LABEL[row.lot.campus]}</p>
+        </div>
       </div>
-      <StatusBadge status={status} size="lg" />
-      {row.estimate && <Evidence estimate={row.estimate} />}
+      <div className="space-y-1">
+        <StatusBadge status={status} size="lg" />
+        {row.estimate && <Evidence estimate={row.estimate} />}
+      </div>
       {row.allowed === true && <p className="text-[15px]">Your permit allows this lot right now.</p>}
       {row.allowed === false && (
         <p className="curb-note text-[15px]">Your permit doesn&apos;t allow this lot right now. Many student lots open to every permit after 5 PM on weekdays and all weekend.</p>
@@ -677,6 +711,7 @@ function LotDetail({
 
 function PlaceDetail({
   title,
+  code,
   subtitle,
   time,
   onTime,
@@ -687,6 +722,7 @@ function PlaceDetail({
   onPlanClass,
 }: {
   title: string;
+  code?: string | null;
   subtitle: string;
   time: string;
   onTime: (t: string) => void;
@@ -697,48 +733,67 @@ function PlaceDetail({
   onPlanClass: (c: ClassEntry) => void;
 }) {
   return (
-    <section className="space-y-3">
-      <button className="link text-[15px]" onClick={onBack}>
-        ← Back to your plan
-      </button>
+    <section className="space-y-4">
+      <BackButton onClick={onBack} />
       <div>
-        <h1 className="text-[24px] font-extrabold leading-tight">{title}</h1>
+        <h1 className="text-[24px] font-extrabold leading-tight">
+          {title}
+          {code && <span className="src-chip ml-2 !cursor-auto align-[0.3em]">{code}</span>}
+        </h1>
         <p className="text-[14px] text-muted">{subtitle}</p>
       </div>
       {classes.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-[13px] font-bold uppercase tracking-wide text-[#6b3fb8]">Your classes here</p>
-          <ul className="panel">
+        <section className="space-y-1.5" aria-labelledby="classes-here">
+          <h2 id="classes-here" className="text-[17px] font-bold">
+            {classes.length === 1 ? "Your class here" : "Your classes here"}
+          </h2>
+          <ul className="panel overflow-hidden">
             {classes.map((c, i) => (
-              <li key={i} className="flex items-center justify-between gap-3 border-t border-line px-3 py-2.5 first:border-t-0">
-                <span>
-                  <span className="block font-semibold">{c.course || "Class"}</span>
-                  <span className="block text-[13px] text-muted">{[classRoom(c), classWhen(c)].filter(Boolean).join(" · ")}</span>
+              <li key={i} className="plan-class flex items-center justify-between gap-3 border-t border-line py-2.5 pr-3 first:border-t-0">
+                <span className="min-w-0">
+                  <span className="block font-bold">{c.course || "Class"}</span>
+                  <span className="block text-[14px] text-muted">{classWhen(c)}</span>
+                  {classRoom(c) && <span className="block text-[14px] text-muted">Room {classRoom(c)}</span>}
                 </span>
-                <button className="link flex-none text-[15px]" disabled={loading} onClick={() => onPlanClass(c)}>
+                <button
+                  type="button"
+                  className="btn btn-quiet !min-h-11 flex-none !px-3 !py-2 text-[15px]"
+                  disabled={loading}
+                  onClick={() => onPlanClass(c)}
+                  aria-label={`Plan a trip to ${c.course || "this class"}`}
+                >
                   Plan
                 </button>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
       <form
-        className="grid grid-cols-[1fr_auto] items-end gap-2"
+        className="space-y-1.5"
         onSubmit={(e) => {
           e.preventDefault();
           if (time) onPlan();
         }}
       >
-        <label className="space-y-1">
-          <span className="text-[14px] font-semibold">Be there by</span>
-          <input type="time" className="field" required value={time} onChange={(e) => onTime(e.target.value)} />
+        <label htmlFor="place-time" className="block text-[15px] font-bold">
+          Be there by
         </label>
-        <button className="btn btn-primary" disabled={loading}>
-          {loading ? "Planning…" : "Plan trip"}
-        </button>
+        <div className="composer items-center">
+          <input
+            id="place-time"
+            type="time"
+            className="composer-input min-h-11 min-w-0 text-[17px] font-semibold tabular-nums"
+            required
+            value={time}
+            onChange={(e) => onTime(e.target.value)}
+          />
+          <button className="btn btn-primary !min-h-11 flex-none !px-4 !py-2 text-[16px]" disabled={loading}>
+            {loading ? "Planning…" : "Plan trip"}
+          </button>
+        </div>
+        <p className="pt-1 text-[13px] text-muted">We check every lot your permit allows, how full each is likely to be, the walk, and the campus buses.</p>
       </form>
-      <p className="text-[13px] text-muted">We check every lot your permit allows, how full each is likely to be, the walk, and the campus buses.</p>
     </section>
   );
 }
@@ -751,9 +806,9 @@ function AllLots({ rows, onSelect, loading, onRefresh }: { rows: MapLotRow[]; on
   );
   return (
     <section className="space-y-2">
-      <div className="flex items-baseline justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h2 className="text-[17px] font-bold">Lots by campus</h2>
-        <button className="link text-[15px]" onClick={onRefresh} disabled={loading}>
+        <button type="button" className="btn btn-quiet !min-h-11 !px-3 !py-2 text-[15px]" onClick={onRefresh} disabled={loading}>
           {loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
@@ -761,18 +816,23 @@ function AllLots({ rows, onSelect, loading, onRefresh }: { rows: MapLotRow[]; on
       {groups.map((g) => {
         const allowed = g.items.filter((r) => r.allowed);
         return (
-          <details key={g.campus} className="panel group" open={allowed.length > 0 && allowed.length <= 6}>
-            <summary className="flex cursor-pointer items-center justify-between px-4 py-3 font-bold">
-              {g.label}
-              <span className="text-[13px] font-semibold text-muted">
+          <details key={g.campus} className="panel plan-details overflow-hidden" open={allowed.length > 0 && allowed.length <= 6}>
+            <summary className="flex min-h-[52px] cursor-pointer items-center gap-2 px-4 py-2 font-bold">
+              <ChevronRight className="plan-chevron plan-disclose -ml-1" />
+              <span className="flex-1">{g.label}</span>
+              <span className="text-[14px] font-semibold text-muted">
                 {allowed.length ? `${allowed.length} allowed now` : `${g.items.length} lots`}
               </span>
             </summary>
             <ul>
               {g.items.map((r) => (
                 <li key={r.lot.id} className="border-t border-line">
-                  <button className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left" onClick={() => onSelect(r.lot.id)}>
-                    <span className={r.allowed === false ? "text-muted" : "font-semibold"}>{r.lot.name}</span>
+                  <button className="plan-row !min-h-[52px] !py-2" onClick={() => onSelect(r.lot.id)}>
+                    <LotStall name={r.lot.name} off={r.allowed === false} />
+                    <span className="min-w-0 flex-1">
+                      <span className={`block leading-snug ${r.allowed === false ? "text-muted" : "font-semibold"}`}>{r.lot.name}</span>
+                      {r.allowed === false && <span className="block text-[13px] text-muted">Not allowed with your permit now</span>}
+                    </span>
                     <StatusBadge status={r.estimate?.status ?? "gray"} />
                   </button>
                 </li>
@@ -788,12 +848,41 @@ function AllLots({ rows, onSelect, loading, onRefresh }: { rows: MapLotRow[]; on
 function SignSkeleton() {
   return (
     <section className="sign" aria-busy="true">
-      <div className="sign-face">
-        <p className="text-[15px] font-semibold text-on-sign-muted">Checking your permit, lots and buses…</p>
-        <div className="mt-3 h-12 w-48 rounded bg-white/10" />
-        <div className="stall-line my-5" aria-hidden />
-        <div className="h-7 w-40 rounded bg-white/10" />
+      <div className="sign-face space-y-4" role="status">
+        <p className="text-[24px] font-extrabold leading-tight">Planning your trip</p>
+        <div className="stall-line-marching" aria-hidden />
+        <p className="text-[15px] text-on-sign-muted">Checking your permit, how full each lot is likely to be and the campus buses.</p>
       </div>
     </section>
+  );
+}
+
+/** A lot's number painted in a stall, e.g. "915" or "98A". Decorative: the name is always written next to it. */
+function LotStall({ name, lg = false, off = false }: { name: string; lg?: boolean; off?: boolean }) {
+  const { number } = lotParts(name);
+  const size = lg ? "plan-stall-lg" : number.length > 4 ? "plan-stall-wide" : "";
+  return (
+    <span className={`plan-stall ${size} ${off ? "plan-stall-off" : ""}`} aria-hidden>
+      {number}
+    </span>
+  );
+}
+
+function ChevronRight({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M7.5 4.5L13 10l-5.5 5.5" />
+    </svg>
+  );
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="plan-back" onClick={onClick}>
+      <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12.5 4.5L7 10l5.5 5.5" />
+      </svg>
+      Your plan
+    </button>
   );
 }
