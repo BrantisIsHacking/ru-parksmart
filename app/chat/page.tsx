@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client/identity";
 import { describeClasses, useProfile } from "@/lib/client/profile";
 import type { ChatResult, ChatTurn, ToolTrace } from "@/lib/gemini/chat";
+import { chatSuggestions } from "@/lib/chatSuggestions";
 
 interface Message extends ChatTurn {
   tools?: ToolTrace[];
@@ -17,18 +18,13 @@ const TOOL_LABEL: Record<string, string> = {
   ask_maps: "Asked Google Maps",
 };
 
-const SUGGESTIONS = [
-  "I have class in Tillett at 11. Where should I park?",
-  "Can I park in the Green Lot at 5:30 PM?",
-  "How full will the Yellow Lot be at 10:15?",
-];
-
 export default function Chat() {
   const [profile] = useProfile();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const suggestions = chatSuggestions(profile?.classes ?? [], new Date(), !!profile?.permitId);
 
   // Braces matter: newer Chrome returns a Promise from scrollIntoView, and an
   // effect must return nothing or a cleanup function.
@@ -72,7 +68,7 @@ export default function Chat() {
               </p>
             </div>
             <ul className="panel">
-              {SUGGESTIONS.map((s) => (
+              {suggestions.map((s) => (
                 <li key={s} className="border-t border-line first:border-t-0">
                   <button className="w-full px-4 py-3.5 text-left font-semibold" onClick={() => send(s)}>
                     {s}
