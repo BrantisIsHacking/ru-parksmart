@@ -35,7 +35,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={overpass.variable}>
+    <html lang="en" className={overpass.variable} suppressHydrationWarning>
+      <head>
+        {/* The app has its own dark theme. This stops the Dark Reader extension from
+            restyling the page, which also breaks React hydration. */}
+        <meta name="darkreader-lock" />
+      </head>
       {/* Browser extensions (e.g. Grammarly) add attributes to <body> before React loads. */}
       <body className="min-h-dvh antialiased" suppressHydrationWarning>
         <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
