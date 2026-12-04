@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { ClassEditor, EMPTY_CLASS, needsCheck } from "@/components/ClassEditor";
 import { useBuildings } from "@/lib/client/buildings";
-import { resolveClassBuilding } from "@/lib/classes";
+import { classTimeProblems, hasTimeProblem, resolveClassBuilding } from "@/lib/classes";
 import { api } from "@/lib/client/identity";
 import { clearProfile, useProfile } from "@/lib/client/profile";
 import rules from "@/data/rules.v2026-fall.json";
@@ -182,7 +182,9 @@ export default function Onboarding() {
                 title: `${found} ${toCheck} need${toCheck === 1 ? "s" : ""} a check.`,
                 detail: `We weren't sure about part of ${toCheck === 1 ? "it" : "them"}, so ${toCheck === 1 ? "it's" : "they're"} marked "Check this class" below.`,
               }
-            : { tone: "ok", title: found, detail: "Give the rooms and times a quick look below." },
+            : classTimeProblems(res.classes).some(hasTimeProblem)
+              ? { tone: "check", title: `${found} Some times don't work.`, detail: "Fix the times marked in red below." }
+              : { tone: "ok", title: found, detail: "Give the rooms and times a quick look below." },
         );
       }
     } catch (e) {
@@ -192,7 +194,13 @@ export default function Onboarding() {
     }
   };
 
+  // Class times that can't be right (ends before it starts, or two classes at once) block saving.
+  const badTimes = classTimeProblems(classes).map(hasTimeProblem);
+  const firstBadTime = badTimes.indexOf(true);
+  const timesOk = firstBadTime === -1;
+
   const save = () => {
+    if (!timesOk) return;
     const valid = classes.filter((c) => c.building.trim() && c.days.length && /^\d{2}:\d{2}$/.test(c.start));
     // A resident's leftover drive time would otherwise show a "Leave by" time they don't need.
     update({ permitId, commuteMin: drivesIn(primary) ? Number(commute) || null : null, classes: valid });
@@ -316,9 +324,14 @@ export default function Onboarding() {
           <SectionHead
             id="classes-head"
             title="Classes"
-            done={classes.length > 0 && !toCheck}
+            done={classes.length > 0 && !toCheck && timesOk}
             status={
-              toCheck ? (
+              !timesOk ? (
+                <>
+                  <Icon d={ICON.warn} />
+                  Fix class times
+                </>
+              ) : toCheck ? (
                 <>
                   <Icon d={ICON.warn} />
                   {toCheck} to check
@@ -369,11 +382,18 @@ export default function Onboarding() {
       </section>
 
       <div className="profile-save space-y-1.5">
-        <button className="btn btn-primary w-full" disabled={!permitId} onClick={save}>
+        <button className="btn btn-primary w-full" disabled={!permitId || !timesOk} onClick={save}>
           Save and see my plan
         </button>
         {!permitId ? (
           <p className="text-center text-[13px] text-muted">Choose your permit above to save.</p>
+        ) : !timesOk ? (
+          <p className="text-center text-[13px] font-semibold">
+            Some class times don&apos;t work.{" "}
+            <a href={`#class-${firstBadTime}`} className="link">
+              Fix them to save
+            </a>
+          </p>
         ) : (
           toCheck > 0 && (
             <p className="flex items-start justify-center gap-1.5 text-center text-[13px] font-semibold">

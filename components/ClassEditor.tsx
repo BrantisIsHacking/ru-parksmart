@@ -3,7 +3,7 @@
 // from the Rutgers campus map so every class points at a real building (and campus).
 // Anything the schedule reader wasn't sure about is outlined and the student is asked to check it.
 import { useState } from "react";
-import { resolveClassBuilding, splitLocation, suggestBuildings, suggestRooms } from "@/lib/classes";
+import { classTimeProblems, hasTimeProblem, resolveClassBuilding, splitLocation, suggestBuildings, suggestRooms } from "@/lib/classes";
 import { CAMPUS_LABEL } from "@/lib/campus";
 import { rankBuildings } from "@/lib/search";
 import type { Building, ClassEntry, ClassReviewField } from "@/lib/types";
@@ -80,15 +80,22 @@ export function ClassEditor({
     );
   const remove = (i: number) => onChange(classes.filter((_, j) => j !== i));
 
+  const problems = classTimeProblems(classes);
+  const nameOf = (i: number) => classes[i].course?.trim() || `Class ${i + 1}`;
+
   if (!classes.length) return null;
   return (
     <ul className="space-y-3" aria-label="Your classes">
       {classes.map((c, i) => {
         const review = c.needsReview ?? [];
         const check = needsCheck(c);
-        const name = c.course?.trim() || `Class ${i + 1}`;
+        const name = nameOf(i);
+        const problem = problems[i];
+        const badTime = hasTimeProblem(problem);
+        const timeField = `field tabular-nums ${flagged(c, "time")}`;
+        const describedBy = badTime ? `time-problem-${i}` : undefined;
         return (
-          <li key={i} className={`panel profile-class space-y-3 ${check ? "profile-class-check" : ""}`}>
+          <li key={i} id={`class-${i}`} className={`panel profile-class scroll-mt-4 space-y-3 ${check ? "profile-class-check" : ""}`}>
             <div className="profile-class-head">
               <h3 className="min-w-0 truncate text-[17px] font-bold">{name}</h3>
               <button type="button" className="profile-remove" onClick={() => remove(i)} aria-label={`Remove ${name}`}>
@@ -164,13 +171,27 @@ export function ClassEditor({
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
                 <FieldLabel text="Starts" flag={isFlagged(c, "time")} />
-                <input className={`field tabular-nums ${flagged(c, "time")}`} type="time" value={c.start} onChange={(e) => set(i, { start: e.target.value }, ["time"])} />
+                <input className={`${timeField} ${problem.conflicts.length ? "profile-invalid" : ""}`} type="time" aria-invalid={badTime} aria-describedby={describedBy} value={c.start} onChange={(e) => set(i, { start: e.target.value }, ["time"])} />
               </label>
               <label className="block space-y-1">
                 <FieldLabel text="Ends (optional)" />
-                <input className={`field tabular-nums ${flagged(c, "time")}`} type="time" value={c.end ?? ""} onChange={(e) => set(i, { end: e.target.value || null }, ["time"])} />
+                <input className={`${timeField} ${badTime ? "profile-invalid" : ""}`} type="time" aria-invalid={badTime} aria-describedby={describedBy} value={c.end ?? ""} onChange={(e) => set(i, { end: e.target.value || null }, ["time"])} />
               </label>
             </div>
+
+            {badTime && (
+              <div id={`time-problem-${i}`} role="status" className="profile-error flex items-start gap-1.5 text-[14px] font-semibold">
+                <WarnIcon className="mt-0.5 h-4 w-4 flex-none" />
+                <div>
+                  {problem.endsTooEarly && <p>A class has to end after it starts. Change the end time, or clear it.</p>}
+                  {problem.conflicts.map((x) => (
+                    <p key={x.index}>
+                      Overlaps with {nameOf(x.index)} on {joinAnd(x.days.map((d) => DAYS[d]))}. Change the days or times, or remove one.
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {(!c.start || !c.days.length) && (
               <p className="text-[13px] text-muted">Add the days and start time so the plan screen knows when you need to be there.</p>

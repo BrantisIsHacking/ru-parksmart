@@ -320,6 +320,9 @@
     font-size: 15px;
     font-weight: 700;
   }
+  .field.profile-invalid {
+    border-color: var(--color-scarlet);
+  }
   .profile-error {
     color: var(--color-scarlet);
   }
