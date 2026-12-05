@@ -110,11 +110,12 @@ export default function Report() {
 
       {lot && !picking ? (
         <section className="sign" aria-label="Lot you're reporting">
-          <div className="sign-face flex items-center gap-4">
+          {/* On narrow phones "Change" wraps under the lot name instead of squeezing it. */}
+          <div className="sign-face flex flex-wrap items-center gap-x-4 gap-y-3">
             <span className="report-plate report-plate-sign" aria-hidden>
               {lotParts(lot.name).number}
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-[7rem] flex-1">
               <span className="block text-[13px] font-semibold text-on-sign-muted">Reporting for</span>
               <span className="block text-[19px] font-extrabold leading-tight">{lot.name}</span>
               <span className="block text-[13px] text-on-sign-muted">{CAMPUS_LABEL[lot.campus]}</span>
@@ -122,7 +123,7 @@ export default function Report() {
             {!result && (
               <button
                 type="button"
-                className="btn btn-on-sign !min-h-11 flex-none !px-3 !py-2 text-[15px]"
+                className="btn btn-on-sign !min-h-11 ml-auto flex-none !px-3 !py-2 text-[15px]"
                 aria-label="Change lot"
                 disabled={busy}
                 onClick={() => setPicking(true)}

@@ -45,9 +45,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-curb);
-  outline-offset: 2px;
+/* In the base layer so a component can replace it, e.g. a text box whose frame
+   shows focus instead (.composer, .report-search, the map search). */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-curb);
+    outline-offset: 2px;
+  }
 }
 
 @layer components {

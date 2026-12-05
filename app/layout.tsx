@@ -55,7 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </a>
             <span className="text-[13px] font-semibold text-muted">Pilot</span>
           </header>
-          <main className="flex-1 px-4 pb-28">{children}</main>
+          <main className="flex-1 px-4 pb-[calc(var(--nav-h)+2.75rem)]">{children}</main>
           <Nav />
         </div>
         <ServiceWorker />

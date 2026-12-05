@@ -123,6 +123,23 @@
     font-weight: 700;
     line-height: 1.15;
   }
+  /* Small phones (iPhone SE 1st gen, compact Androids): a narrower tag leaves the
+     permit menu room to show its full label. */
+  @media (max-width: 359px) {
+    .profile-tag {
+      width: 5.75rem;
+      height: 9.5rem;
+    }
+    .profile-tag-name {
+      font-size: 19px;
+    }
+    .profile-tag-name-m {
+      font-size: 15px;
+    }
+    .profile-tag-name-l {
+      font-size: 13px;
+    }
+  }
   /* No permit yet: an outline where the tag will hang. */
   .profile-tag-empty {
     background: transparent;
@@ -289,10 +306,10 @@
     font-weight: 700;
   }
 
-  /* Save stays in reach above the bottom nav. */
+  /* Save stays in reach above the bottom nav (which grows by the iPhone home-bar inset). */
   .profile-save {
     position: sticky;
-    bottom: 4.75rem;
+    bottom: calc(var(--nav-h) + 0.5rem);
     z-index: 10;
     margin-top: 1.5rem;
     padding: 0.5rem 0;

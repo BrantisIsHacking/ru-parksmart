@@ -176,7 +176,7 @@ export default function Chat() {
       </div>
 
       <form
-        className="sticky bottom-[4.75rem] mt-6 bg-concrete pt-2 pb-2"
+        className="sticky bottom-[calc(var(--nav-h)+0.5rem)] mt-6 bg-concrete pt-2 pb-2"
         onSubmit={(e) => {
           e.preventDefault();
           send(input);

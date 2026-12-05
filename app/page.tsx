@@ -101,6 +101,8 @@ export default function Home() {
   const focusKey = useRef(0);
   const [view, setView] = useState<View>("plan");
   const [sheet, setSheet] = useState<Sheet>("peek");
+  // Swipe the sheet handle up or down on phones; a plain tap (or keyboard) still toggles it.
+  const swipeStartY = useRef<number | null>(null);
   const [placeTime, setPlaceTime] = useState(() => campusClockIn(30));
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -376,7 +378,7 @@ export default function Home() {
       {/* Search and campus chips float over the map. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] px-3 pt-[max(12px,env(safe-area-inset-top))] md:left-[400px]">
         <div className="pointer-events-auto relative max-w-md">
-          <div className="flex items-center gap-2 rounded-[10px] border border-line bg-slab pl-2 shadow-md">
+          <div className="flex items-center gap-2 rounded-[10px] border-[1.5px] border-line bg-slab pl-2 shadow-md focus-within:border-curb">
             <a href="/" aria-label="RU ParkSmart" className="grid h-8 w-8 flex-none place-items-center rounded-[7px] bg-scarlet p-[2px]">
               <span className="grid h-full w-full place-items-center rounded-[5px] border-[1.5px] border-white text-[15px] font-black text-white">P</span>
             </a>
@@ -445,7 +447,7 @@ export default function Home() {
             </div>
           )}
           {!(searchOpen && results) && (
-            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+            <div className="plan-chip-row mt-2 flex gap-1.5 overflow-x-auto pb-1">
               {myClasses.length > 0 && (
                 <button className="plan-chip plan-chip-class" aria-pressed={showClasses} onClick={toggleClasses}>
                   {showClasses && (
@@ -474,8 +476,28 @@ export default function Home() {
         aria-label="Trip plan"
       >
         <button
-          className="-mb-2 flex h-11 flex-none items-center md:hidden"
-          onClick={() => setSheet((s) => (s === "full" ? "peek" : "full"))}
+          className="-mb-2 flex h-11 flex-none touch-none items-center md:hidden"
+          onPointerDown={(e) => {
+            // Keep receiving the pointer after the finger leaves the 44px handle.
+            e.currentTarget.setPointerCapture(e.pointerId);
+            swipeStartY.current = e.clientY;
+          }}
+          onPointerCancel={() => {
+            swipeStartY.current = null;
+          }}
+          onPointerUp={(e) => {
+            // Taps and swipes are handled here: browsers don't reliably send a click after a swipe.
+            const start = swipeStartY.current;
+            swipeStartY.current = null;
+            if (start === null) return;
+            const dy = e.clientY - start;
+            if (Math.abs(dy) < 24) setSheet((s) => (s === "full" ? "peek" : "full"));
+            else setSheet(dy < 0 ? "full" : "peek");
+          }}
+          onClick={(e) => {
+            // Keyboard activation only (detail 0); pointer clicks were handled on pointerup.
+            if (e.detail === 0) setSheet((s) => (s === "full" ? "peek" : "full"));
+          }}
           aria-label={sheet === "full" ? "Shrink panel" : "Expand panel"}
         >
           <span className="mx-auto block h-1.5 w-10 rounded-full bg-line" />

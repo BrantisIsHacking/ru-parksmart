@@ -80,6 +80,17 @@
     }
   }
 
+  /* The chip row scrolls sideways on phones. Its right edge fades out so a cut-off
+     chip reads as "more this way"; the end padding lets the last chip scroll clear of the fade. */
+  .plan-chip-row {
+    padding-right: 1.75rem;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent);
+  }
+  .plan-chip-row::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Map chips: campus jumps and the "My classes" layer toggle. */
   .plan-chip {
     display: inline-flex;
