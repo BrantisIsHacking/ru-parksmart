@@ -75,7 +75,13 @@ const BUS_STOPS = (() => {
   return [...seen.values()];
 })();
 
-type Sheet = "peek" | "full";
+/** Phone bottom sheet: just the map (handle only), a short middle view, or the whole screen. */
+type Sheet = "map" | "mid" | "full";
+const SHEET_ORDER: Sheet[] = ["map", "mid", "full"];
+/** Height of the "map" position: the drag handle alone. Matches h-11. */
+const SHEET_HANDLE_PX = 44;
+/** The middle position, as a share of the map area. Matches h-[38%]. */
+const SHEET_MID = 0.38;
 type View = "plan" | "lot" | "place";
 
 export default function Home() {
@@ -100,9 +106,13 @@ export default function Home() {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const focusKey = useRef(0);
   const [view, setView] = useState<View>("plan");
-  const [sheet, setSheet] = useState<Sheet>("peek");
-  // Swipe the sheet handle up or down on phones; a plain tap (or keyboard) still toggles it.
-  const swipeStartY = useRef<number | null>(null);
+  const [sheet, setSheet] = useState<Sheet>("map");
+  // Dragging the sheet: the height follows the finger, then snaps to the nearest position.
+  const sheetRef = useRef<HTMLElement>(null);
+  const drag = useRef<{ startY: number; startH: number; areaH: number; lastY: number; lastT: number; v: number; moved: boolean } | null>(null);
+  const [dragH, setDragH] = useState<number | null>(null);
+  /** Bring the sheet up when there's something new to read in it (a tapped place, a plan, a check-in). */
+  const raiseSheet = useCallback(() => setSheet((s) => (s === "map" ? "mid" : s)), []);
   const [placeTime, setPlaceTime] = useState(() => campusClockIn(30));
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -255,9 +265,65 @@ export default function Home() {
     else void startTrip(opt, optInState() === "on");
   };
 
+  useEffect(() => {
+    if (checkin || askOptIn) raiseSheet();
+  }, [checkin, askOptIn, raiseSheet]);
+
+  // ---- sheet dragging (phones) ----
+  const snapHeights = (areaH: number): Record<Sheet, number> => ({ map: SHEET_HANDLE_PX, mid: areaH * SHEET_MID, full: areaH });
+  const onSheetPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const el = sheetRef.current;
+    if (!el?.parentElement) return;
+    // Keep receiving the pointer after the finger leaves the handle.
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const startH = el.getBoundingClientRect().height;
+    drag.current = { startY: e.clientY, startH, areaH: el.parentElement.clientHeight, lastY: e.clientY, lastT: e.timeStamp, v: 0, moved: false };
+  };
+  const onSheetPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved && Math.abs(e.clientY - d.startY) < 6) return;
+    d.moved = true;
+    const dt = e.timeStamp - d.lastT;
+    if (dt > 0) d.v = (e.clientY - d.lastY) / dt; // px per ms, positive = moving down
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    setDragH(Math.min(d.areaH, Math.max(SHEET_HANDLE_PX, d.startH - (e.clientY - d.startY))));
+  };
+  const onSheetPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    setDragH(null);
+    if (!d) return;
+    if (!d.moved) {
+      // A tap steps through the positions: map, middle, full, then back to the map.
+      setSheet((s) => SHEET_ORDER[(SHEET_ORDER.indexOf(s) + 1) % SHEET_ORDER.length]);
+      return;
+    }
+    const h = Math.min(d.areaH, Math.max(SHEET_HANDLE_PX, d.startH - (e.clientY - d.startY)));
+    const snaps = snapHeights(d.areaH);
+    let next: Sheet;
+    // A finger that rested before lifting is placing the sheet, not flicking it.
+    const flickV = e.timeStamp - d.lastT > 80 ? 0 : d.v;
+    if (Math.abs(flickV) > 0.5) {
+      // A flick goes to the next position in its direction.
+      const up = flickV < 0;
+      const ordered = SHEET_ORDER.filter((k) => (up ? snaps[k] > h + 1 : snaps[k] < h - 1));
+      next = ordered.length ? (up ? ordered[0] : ordered[ordered.length - 1]) : up ? "full" : "map";
+    } else {
+      next = SHEET_ORDER.reduce((a, b) => (Math.abs(snaps[b] - h) < Math.abs(snaps[a] - h) ? b : a));
+    }
+    setSheet(next);
+  };
+  const onSheetPointerCancel = () => {
+    drag.current = null;
+    setDragH(null);
+  };
+
   // ---- map interactions ----
   const selectLot = (lotId: string, fly = false) => {
     setSelection({ kind: "lot", lotId });
+    raiseSheet();
     setView("lot");
     setSearchOpen(false);
     const lot = rows.find((r) => r.lot.id === lotId)?.lot;
@@ -265,6 +331,7 @@ export default function Home() {
   };
   const selectBuilding = (buildingId: string, fly = false) => {
     setSelection({ kind: "building", buildingId });
+    raiseSheet();
     setView("place");
     setSearchOpen(false);
     const b = buildings.find((x) => x.id === buildingId);
@@ -272,6 +339,7 @@ export default function Home() {
   };
   const selectPoint = (point: LatLng) => {
     setSelection({ kind: "point", point });
+    raiseSheet();
     setView("place");
     setSearchOpen(false);
   };
@@ -282,7 +350,7 @@ export default function Home() {
 
   const planTo = (req: Omit<TripRequest, "arriveBy">, arriveBy = placeTime) => {
     setView("plan");
-    setSheet("peek");
+    setSheet("mid");
     void load({ ...req, arriveBy });
   };
 
@@ -468,41 +536,34 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Bottom sheet on phones, side panel on wide screens. */}
+      {/* Bottom sheet on phones (drag the handle between map, middle and full), side panel on wide screens. */}
       <section
-        className={`absolute inset-x-0 bottom-0 z-[1001] flex flex-col rounded-t-[16px] border-t border-line bg-concrete shadow-[0_-4px_16px_rgb(0_0_0/0.15)] transition-[height] duration-200 md:inset-y-0 md:left-0 md:right-auto md:h-auto! md:w-[400px] md:rounded-none md:border-t-0 md:border-r md:shadow-none ${
-          sheet === "full" ? "h-[88%]" : "h-[44%]"
-        }`}
+        ref={sheetRef}
+        className={`absolute inset-x-0 bottom-0 z-[1001] flex flex-col overflow-hidden rounded-t-[16px] border-t border-line bg-concrete shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:inset-y-0 md:left-0 md:right-auto md:h-auto! md:w-[400px] md:rounded-none md:border-t-0 md:border-r md:shadow-none ${
+          dragH === null ? "transition-[height] duration-200 motion-reduce:transition-none" : ""
+        } ${sheet === "full" ? "h-full" : sheet === "mid" ? "h-[38%]" : "h-11"}`}
+        style={dragH === null ? undefined : { height: dragH }}
         aria-label="Trip plan"
       >
         <button
-          className="-mb-2 flex h-11 flex-none touch-none items-center md:hidden"
-          onPointerDown={(e) => {
-            // Keep receiving the pointer after the finger leaves the 44px handle.
-            e.currentTarget.setPointerCapture(e.pointerId);
-            swipeStartY.current = e.clientY;
-          }}
-          onPointerCancel={() => {
-            swipeStartY.current = null;
-          }}
-          onPointerUp={(e) => {
-            // Taps and swipes are handled here: browsers don't reliably send a click after a swipe.
-            const start = swipeStartY.current;
-            swipeStartY.current = null;
-            if (start === null) return;
-            const dy = e.clientY - start;
-            if (Math.abs(dy) < 24) setSheet((s) => (s === "full" ? "peek" : "full"));
-            else setSheet(dy < 0 ? "full" : "peek");
-          }}
+          className="-mb-2 flex h-11 flex-none cursor-grab touch-none items-center md:hidden"
+          onPointerDown={onSheetPointerDown}
+          onPointerMove={onSheetPointerMove}
+          onPointerUp={onSheetPointerUp}
+          onPointerCancel={onSheetPointerCancel}
           onClick={(e) => {
-            // Keyboard activation only (detail 0); pointer clicks were handled on pointerup.
-            if (e.detail === 0) setSheet((s) => (s === "full" ? "peek" : "full"));
+            // Keyboard activation only (detail 0); pointer taps are handled on pointerup.
+            if (e.detail === 0) setSheet((s) => SHEET_ORDER[(SHEET_ORDER.indexOf(s) + 1) % SHEET_ORDER.length]);
           }}
-          aria-label={sheet === "full" ? "Shrink panel" : "Expand panel"}
+          aria-label={sheet === "map" ? "Show trip plan" : sheet === "mid" ? "Expand trip plan" : "Hide trip plan, show the map"}
         >
           <span className="mx-auto block h-1.5 w-10 rounded-full bg-line" />
         </button>
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-6 md:pt-[max(16px,env(safe-area-inset-top))]">
+        <div
+          className={`min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 md:visible md:pt-[max(16px,env(safe-area-inset-top))] ${
+            sheet === "map" && dragH === null ? "invisible" : ""
+          }`}
+        >
           {checkin && <CheckinCard trip={checkin} onDone={() => setCheckin(null)} />}
           {askOptIn && <CheckinOptIn onChoose={answerOptIn} />}
           {chosen && profile.decisions >= 3 && !profile.ratedSatisfaction && (
