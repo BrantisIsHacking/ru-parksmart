@@ -54,11 +54,12 @@ export function LotMapPicker({
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Show campus on the map">
         {CAMPUS_ORDER.map((c) => (
           <button
             key={c}
-            className="flex-none rounded-full border border-line bg-slab px-3 py-1.5 text-[14px] font-bold"
+            type="button"
+            className="min-h-11 flex-none rounded-full border-[1.5px] border-line bg-slab px-4 text-[15px] font-bold"
             onClick={() => setFocus({ key: ++focusKey.current, bounds: CAMPUS_BOUNDS[c] })}
           >
             {CAMPUS_LABEL[c]}
@@ -83,7 +84,10 @@ export function LotMapPicker({
             else setHint("No student lot there. Tap a colored lot, or zoom in.");
           }}
         />
-        <p className="pointer-events-none absolute inset-x-2 bottom-2 z-[1000] rounded-[8px] bg-asphalt/90 px-3 py-2 text-center text-[14px] font-semibold text-white">
+        <p
+          className="pointer-events-none absolute inset-x-2 bottom-2 z-[1000] rounded-[8px] bg-asphalt px-3 py-2 text-center text-[15px] font-semibold text-white"
+          aria-live="polite"
+        >
           {hint ?? "Tap the lot you parked in"}
         </p>
       </div>

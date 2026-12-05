@@ -24,13 +24,14 @@ function joinAnd(parts: string[]): string {
 /** Plain-sentence answer to "where did this come from?" */
 export function Evidence({ estimate, onSign = false }: { estimate: LotEstimate; onSign?: boolean }) {
   const tone = onSign ? "text-on-sign-muted" : "text-muted";
+  const strong = onSign ? "text-on-sign" : "text-ink";
   if (!estimate.sources.length) {
-    return <p className={`text-[13px] ${tone}`}>No data for this time yet. A report from you would be the first.</p>;
+    return <p className={`max-w-prose text-[13px] leading-snug ${tone}`}>No data for this time yet. Report how full it is and yours will be the first.</p>;
   }
   const level = estimate.confidence >= 0.7 ? "High" : estimate.confidence >= 0.4 ? "Medium" : "Low";
   return (
-    <p className={`text-[13px] leading-snug ${tone}`}>
-      {level} confidence prediction, based on {joinAnd(estimate.sources.map(describe))}.
+    <p className={`max-w-prose text-[13px] leading-snug ${tone}`}>
+      <span className={`font-bold ${strong}`}>{level} confidence.</span> Based on {joinAnd(estimate.sources.map(describe))}.
     </p>
   );
 }

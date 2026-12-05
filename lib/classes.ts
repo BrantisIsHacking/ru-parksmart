@@ -135,6 +135,41 @@ export function suggestRooms(c: ClassEntry, limit = 3): string[] {
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+const HHMM = /^\d{2}:\d{2}$/;
+
+export interface ClassTimeProblem {
+  /** The class ends at or before its start. */
+  endsTooEarly: boolean;
+  /** Other classes (by position in the list) that meet at the same time, and on which days. */
+  conflicts: { index: number; days: number[] }[];
+}
+
+/**
+ * Times that can't be right, one entry per class. Back-to-back classes are fine. A class
+ * without a usable end time only conflicts when its start falls inside another class.
+ */
+export function classTimeProblems(classes: Pick<ClassEntry, "days" | "start" | "end">[]): ClassTimeProblem[] {
+  // "HH:MM" strings sort in time order, so they can be compared directly.
+  const slots = classes.map((c) => {
+    const start = HHMM.test(c.start) ? c.start : null;
+    const end = c.end && HHMM.test(c.end) ? c.end : null;
+    const endsTooEarly = !!start && !!end && end <= start;
+    return { days: c.days, start, end: endsTooEarly ? null : end, endsTooEarly };
+  });
+  type Slot = (typeof slots)[number];
+  const startsDuring = (a: Slot, b: Slot) => a.start! >= b.start! && (a.start === b.start || (!!b.end && a.start! < b.end));
+  return slots.map((a, i) => ({
+    endsTooEarly: a.endsTooEarly,
+    conflicts: slots.flatMap((b, index) => {
+      if (index === i || !a.start || !b.start) return [];
+      const days = a.days.filter((d) => b.days.includes(d));
+      return days.length && (startsDuring(a, b) || startsDuring(b, a)) ? [{ index, days }] : [];
+    }),
+  }));
+}
+
+export const hasTimeProblem = (p: ClassTimeProblem) => p.endsTooEarly || p.conflicts.length > 0;
+
 /** "Mon/Wed 10:20 AM" for labels. */
 export function classWhen(c: Pick<ClassEntry, "days" | "start">): string {
   const [h, m] = c.start.split(":").map(Number);

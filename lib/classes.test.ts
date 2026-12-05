@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classRoom, classWhen, misreadDistance, resolveClassBuilding, splitLocation, suggestBuildings, suggestRooms } from "./classes";
+import { classRoom, classTimeProblems, classWhen, misreadDistance, resolveClassBuilding, splitLocation, suggestBuildings, suggestRooms } from "./classes";
 import { BUILDINGS } from "./data";
 import { resolvePlace } from "./places";
 import type { ClassEntry } from "./types";
@@ -92,5 +92,35 @@ describe("labels", () => {
     expect(classWhen({ days: [2, 5], start: "10:20" })).toBe("Tue/Fri 10:20 AM");
     expect(classWhen({ days: [1], start: "14:00" })).toBe("Mon 2:00 PM");
     expect(classRoom({ buildingCode: "BE", room: "AUD" })).toBe("BE-AUD");
+  });
+});
+
+describe("classTimeProblems", () => {
+  const at = (days: number[], start: string, end?: string | null) => ({ days, start, end });
+  const conflictsOf = (...cs: ReturnType<typeof at>[]) => classTimeProblems(cs).map((p) => p.conflicts);
+
+  it("flags a class that ends before or exactly when it starts", () => {
+    const flags = classTimeProblems([at([1], "10:20", "09:00"), at([2], "10:20", "10:20"), at([3], "10:20", "11:40")]).map((p) => p.endsTooEarly);
+    expect(flags).toEqual([true, true, false]);
+  });
+  it("accepts a missing start or end", () => {
+    expect(classTimeProblems([at([1], "", "09:00"), at([2], "10:20", null), at([3], "10:20")]).some((p) => p.endsTooEarly)).toBe(false);
+  });
+  it("reports an overlap on both classes, with only the shared days", () => {
+    expect(conflictsOf(at([1, 3], "10:20", "11:40"), at([3, 5], "11:00", "12:20"))).toEqual([[{ index: 1, days: [3] }], [{ index: 0, days: [3] }]]);
+  });
+  it("finds a class inside a longer one", () => {
+    expect(conflictsOf(at([1], "09:00", "12:00"), at([1], "10:00", "11:00"))).toEqual([[{ index: 1, days: [1] }], [{ index: 0, days: [1] }]]);
+  });
+  it("allows back-to-back classes and the same time on different days", () => {
+    expect(conflictsOf(at([1], "10:20", "11:40"), at([1], "11:40", "13:00"), at([2], "10:20", "11:40"))).toEqual([[], [], []]);
+  });
+  it("without an end time, conflicts only when the start falls in another class", () => {
+    expect(conflictsOf(at([1], "10:30"), at([1], "10:20", "11:40"))[0]).toHaveLength(1);
+    expect(conflictsOf(at([1], "10:20"), at([1], "10:20"))[0]).toHaveLength(1);
+    expect(conflictsOf(at([1], "09:00"), at([1], "10:20", "11:40"))[0]).toHaveLength(0);
+  });
+  it("ignores classes that have no days or start yet", () => {
+    expect(conflictsOf(at([], "10:20", "11:40"), at([1], "10:20", "11:40"), at([1], ""))).toEqual([[], [], []]);
   });
 });
