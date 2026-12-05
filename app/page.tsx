@@ -270,41 +270,37 @@ export default function Home() {
   }, [checkin, askOptIn, raiseSheet]);
 
   // ---- sheet dragging (phones) ----
+  // The handle and the sheet's content can both drag it. These helpers use only refs and
+  // state setters, so the native touch listeners below can call them safely.
   const snapHeights = (areaH: number): Record<Sheet, number> => ({ map: SHEET_HANDLE_PX, mid: areaH * SHEET_MID, full: areaH });
-  const onSheetPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const dragStart = (y: number, t: number): boolean => {
     const el = sheetRef.current;
-    if (!el?.parentElement) return;
-    // Keep receiving the pointer after the finger leaves the handle.
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const startH = el.getBoundingClientRect().height;
-    drag.current = { startY: e.clientY, startH, areaH: el.parentElement.clientHeight, lastY: e.clientY, lastT: e.timeStamp, v: 0, moved: false };
+    if (!el?.parentElement) return false;
+    drag.current = { startY: y, startH: el.getBoundingClientRect().height, areaH: el.parentElement.clientHeight, lastY: y, lastT: t, v: 0, moved: false };
+    return true;
   };
-  const onSheetPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const dragMove = (y: number, t: number) => {
     const d = drag.current;
     if (!d) return;
-    if (!d.moved && Math.abs(e.clientY - d.startY) < 6) return;
+    if (!d.moved && Math.abs(y - d.startY) < 6) return;
     d.moved = true;
-    const dt = e.timeStamp - d.lastT;
-    if (dt > 0) d.v = (e.clientY - d.lastY) / dt; // px per ms, positive = moving down
-    d.lastY = e.clientY;
-    d.lastT = e.timeStamp;
-    setDragH(Math.min(d.areaH, Math.max(SHEET_HANDLE_PX, d.startH - (e.clientY - d.startY))));
+    const dt = t - d.lastT;
+    if (dt > 0) d.v = (y - d.lastY) / dt; // px per ms, positive = moving down
+    d.lastY = y;
+    d.lastT = t;
+    setDragH(Math.min(d.areaH, Math.max(SHEET_HANDLE_PX, d.startH - (y - d.startY))));
   };
-  const onSheetPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+  /** Ends a drag and snaps. Returns false if the finger never moved (a tap). */
+  const dragEnd = (y: number, t: number): boolean => {
     const d = drag.current;
     drag.current = null;
     setDragH(null);
-    if (!d) return;
-    if (!d.moved) {
-      // A tap steps through the positions: map, middle, full, then back to the map.
-      setSheet((s) => SHEET_ORDER[(SHEET_ORDER.indexOf(s) + 1) % SHEET_ORDER.length]);
-      return;
-    }
-    const h = Math.min(d.areaH, Math.max(SHEET_HANDLE_PX, d.startH - (e.clientY - d.startY)));
+    if (!d?.moved) return false;
+    const h = Math.min(d.areaH, Math.max(SHEET_HANDLE_PX, d.startH - (y - d.startY)));
     const snaps = snapHeights(d.areaH);
     let next: Sheet;
     // A finger that rested before lifting is placing the sheet, not flicking it.
-    const flickV = e.timeStamp - d.lastT > 80 ? 0 : d.v;
+    const flickV = t - d.lastT > 80 ? 0 : d.v;
     if (Math.abs(flickV) > 0.5) {
       // A flick goes to the next position in its direction.
       const up = flickV < 0;
@@ -314,11 +310,97 @@ export default function Home() {
       next = SHEET_ORDER.reduce((a, b) => (Math.abs(snaps[b] - h) < Math.abs(snaps[a] - h) ? b : a));
     }
     setSheet(next);
+    return true;
   };
-  const onSheetPointerCancel = () => {
+  const dragCancel = () => {
     drag.current = null;
     setDragH(null);
   };
+  const stepSheet = () => setSheet((s) => SHEET_ORDER[(SHEET_ORDER.indexOf(s) + 1) % SHEET_ORDER.length]);
+
+  const onSheetPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    // Keep receiving the pointer after the finger leaves the handle.
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStart(e.clientY, e.timeStamp);
+  };
+  const onSheetPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => dragMove(e.clientY, e.timeStamp);
+  const onSheetPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    // A tap steps through the positions: map, middle, full, then back to the map.
+    if (drag.current && !dragEnd(e.clientY, e.timeStamp)) stepSheet();
+  };
+
+  // Dragging from the content, like a maps app: pulling down while it's scrolled to the top
+  // lowers the sheet, and pushing up below "full" raises it. Anything else scrolls as usual.
+  // Native listeners, because React's touch listeners are passive and can't stop the scroll.
+  const sheetContentRef = useRef<HTMLDivElement>(null);
+  const sheetNow = useRef<Sheet>(sheet);
+  sheetNow.current = sheet;
+  const hasProfile = !!profile?.permitId;
+  useEffect(() => {
+    const el = sheetContentRef.current;
+    if (!el) return;
+    let startY = 0;
+    let mode: "undecided" | "drag" | "scroll" = "scroll";
+    const onStart = (e: TouchEvent) => {
+      // Wide screens show a side panel; nothing to drag there.
+      if (e.touches.length !== 1 || window.matchMedia("(min-width: 768px)").matches) {
+        mode = "scroll";
+        return;
+      }
+      startY = e.touches[0].clientY;
+      mode = "undecided";
+    };
+    const onMove = (e: TouchEvent) => {
+      if (mode === "scroll") return;
+      const y = e.touches[0].clientY;
+      if (mode === "undecided") {
+        const dy = y - startY;
+        if (Math.abs(dy) < 6) return;
+        const pullDown = dy > 0 && el.scrollTop <= 0;
+        const pushUp = dy < 0 && sheetNow.current !== "full";
+        if (!(pullDown || pushUp) || !dragStart(startY, e.timeStamp)) {
+          mode = "scroll";
+          return;
+        }
+        mode = "drag";
+      }
+      e.preventDefault();
+      dragMove(y, e.timeStamp);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (mode === "drag") dragEnd(e.changedTouches[0]?.clientY ?? startY, e.timeStamp);
+      mode = "scroll";
+    };
+    const onCancel = () => {
+      if (mode === "drag") dragCancel();
+      mode = "scroll";
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onCancel);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onCancel);
+    };
+    // The helpers only touch refs and state setters, so the first ones stay valid.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasProfile]);
+
+  // The map screen is a full-screen app view: a downward swipe that misses the sheet
+  // must not trigger the browser's pull-to-refresh.
+  useEffect(() => {
+    const root = document.documentElement;
+    const prev = [root.style.overscrollBehaviorY, document.body.style.overscrollBehaviorY];
+    root.style.overscrollBehaviorY = "none";
+    document.body.style.overscrollBehaviorY = "none";
+    return () => {
+      root.style.overscrollBehaviorY = prev[0];
+      document.body.style.overscrollBehaviorY = prev[1];
+    };
+  }, []);
 
   // ---- map interactions ----
   const selectLot = (lotId: string, fly = false) => {
@@ -550,17 +632,18 @@ export default function Home() {
           onPointerDown={onSheetPointerDown}
           onPointerMove={onSheetPointerMove}
           onPointerUp={onSheetPointerUp}
-          onPointerCancel={onSheetPointerCancel}
+          onPointerCancel={dragCancel}
           onClick={(e) => {
             // Keyboard activation only (detail 0); pointer taps are handled on pointerup.
-            if (e.detail === 0) setSheet((s) => SHEET_ORDER[(SHEET_ORDER.indexOf(s) + 1) % SHEET_ORDER.length]);
+            if (e.detail === 0) stepSheet();
           }}
           aria-label={sheet === "map" ? "Show trip plan" : sheet === "mid" ? "Expand trip plan" : "Hide trip plan, show the map"}
         >
           <span className="mx-auto block h-1.5 w-10 rounded-full bg-line" />
         </button>
         <div
-          className={`min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 md:visible md:pt-[max(16px,env(safe-area-inset-top))] ${
+          ref={sheetContentRef}
+          className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-4 pb-6 md:visible md:pt-[max(16px,env(safe-area-inset-top))] ${
             sheet === "map" && dragH === null ? "invisible" : ""
           }`}
         >
