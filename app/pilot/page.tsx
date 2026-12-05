@@ -94,7 +94,7 @@ export default function Pilot() {
       {s && data && (
         <>
           {data.storage === "memory" && (
-            <p className="curb-note text-[15px]">In-memory storage: data is lost when the server restarts. Configure FIREBASE_SERVICE_ACCOUNT before the pilot.</p>
+            <p className="curb-note text-[15px]">In-memory storage: data is lost when the server restarts. Configure FIREBASE_SERVICE_ACCOUNT (or deploy on Firebase App Hosting) before the pilot.</p>
           )}
 
           <section className="panel panel-pad space-y-3">

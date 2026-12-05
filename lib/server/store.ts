@@ -14,7 +14,7 @@ export function getStore(): Store {
   if (g.__rupsStore?.version !== STORE_VERSION) {
     const db = adminDb();
     g.__rupsStore = { version: STORE_VERSION, store: db ? new FirestoreStore(db) : new MemoryStore() };
-    if (!db) console.warn("[ru-parksmart] FIREBASE_SERVICE_ACCOUNT not set: using in-memory store (dev only).");
+    if (!db) console.warn("[ru-parksmart] Firebase not configured (no FIREBASE_SERVICE_ACCOUNT, not on App Hosting): using in-memory store (dev only).");
   }
   return g.__rupsStore.store;
 }

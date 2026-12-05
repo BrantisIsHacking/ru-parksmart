@@ -1,0 +1,67 @@
+# Firebase App Hosting settings: read on every rollout (each push to the live branch).
+# Docs: https://firebase.google.com/docs/app-hosting/configure
+#
+# Values here are public (they end up in the browser bundle or are harmless).
+# Real secrets live in Cloud Secret Manager and are only referenced by name below:
+# create them with `npx firebase-tools apphosting:secrets:set <NAME>` (README, "Deploy").
+# Never paste a secret value into this file: it is committed to git.
+
+runConfig:
+  # Free-tier guard: no idle server, and never more than one, even under a traffic spike.
+  minInstances: 0
+  maxInstances: 1
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  # --- Public values ---
+  # Firebase console > Project settings > General > Your apps > Web app config.
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: "AIzaSyCouza0R6kqdynwowJk1PR1r6ciOo4Dq54"
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: "ru-parksmart.firebaseapp.com"
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: "ru-parksmart"
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: "1:680505697875:web:2d85660ffd01f770d3c8a6"
+  # Public half of the `npx web-push generate-vapid-keys` pair (README Step 6).
+  - variable: NEXT_PUBLIC_VAPID_PUBLIC_KEY
+    value: "BKJ1R4K_6Y8CE3tUShaPDrdiwdlX1fPN-wFxjBs5GxUQtBvUBUkkCiWE64ec5DiW9RicQYWrRza6mUOmxD9LZy0"
+  # The site URL (App Hosting backend page), or mailto:<team email>.
+  - variable: VAPID_SUBJECT
+    value: "https://ru-parksmart--ru-parksmart.us-east4.hosted.app"
+  # Optional CARTO key (README Step 3).
+  - variable: NEXT_PUBLIC_CARTO_KEY
+    value: "cb1_5g9q_1_f4989b1f81e4eeae5e202763"
+
+  - variable: GEMINI_MODEL
+    value: gemini-3.5-flash-lite
+  # Keep 0: Maps grounding is paid.
+  - variable: ENABLE_MAPS_GROUNDING
+    value: "0"
+
+  # No FIREBASE_SERVICE_ACCOUNT: on App Hosting the server signs in to Firestore
+  # with the backend's own Google credentials.
+
+  # --- Secrets (Cloud Secret Manager), server-only ---
+  - variable: GEMINI_API_KEY
+    secret: GEMINI_API_KEY
+    availability:
+      - RUNTIME
+  - variable: PILOT_ADMIN_TOKEN
+    secret: PILOT_ADMIN_TOKEN
+    availability:
+      - RUNTIME
+  - variable: ID_HASH_SALT
+    secret: ID_HASH_SALT
+    availability:
+      - RUNTIME
+  - variable: VAPID_PRIVATE_KEY
+    secret: VAPID_PRIVATE_KEY
+    availability:
+      - RUNTIME
+  - variable: CRON_SECRET
+    secret: CRON_SECRET
+    availability:
+      - RUNTIME

@@ -66,7 +66,7 @@ Without it, the map uses standard OpenStreetMap tiles and works fine. With it, t
 2. Fill in the form:
    - **About you:** your email; project name `RU ParkSmart`; commercial use: **No — personal, hobby, academic, or a non-profit** (free up to 5M requests a month).
    - **About this key:** name it `RU ParkSmart – web map`.
-   - **Restrictions:** turn on **Restrict to specific websites (Referer)** and add `http://localhost:3000/*` and your deployed site, e.g. `https://ru-parksmart.vercel.app/*` (add `https://*.vercel.app/*` too if you demo from Vercel preview links). Leave **mobile apps** and **origin IPs** off.
+   - **Restrictions:** turn on **Restrict to specific websites (Referer)** and add `http://localhost:3000/*` and your deployed site, e.g. `https://ru-parksmart--<project-id>.us-east4.hosted.app/*` (Step 8e). Leave **mobile apps** and **origin IPs** off.
    - Read and accept the **CARTO Basemaps Terms**. The map already shows the required "© OpenStreetMap contributors, © CARTO" credit.
 3. Put the emailed key in `.env.local` and restart:
    ```
@@ -87,7 +87,7 @@ Free Spark plan is enough. This step gives you **five** values: the four `NEXT_P
 **4b. Turn on anonymous sign-in**
 1. In the left sidebar open **Build → Authentication** and click **Get started**.
 2. Open the **Sign-in method** tab, click **Anonymous**, switch **Enable** on, and click **Save**.
-3. Open the **Settings** tab → **Authorized domains**. `localhost` is there already. After you deploy, click **Add domain** and add your site's domain (e.g. `ru-parksmart.vercel.app`, no `https://`).
+3. Open the **Settings** tab → **Authorized domains**. `localhost` is there already. After you deploy, click **Add domain** and add your site's domain (it ends in `.hosted.app`; no `https://`).
 
 **4c. Create the Firestore database**
 1. Left sidebar: **Build → Firestore Database** → **Create database**.
@@ -120,7 +120,7 @@ Free Spark plan is enough. This step gives you **five** values: the four `NEXT_P
    ```
    FIREBASE_SERVICE_ACCOUNT='{"type":"service_account","project_id":"ru-parksmart",...}'
    ```
-   On Vercel, paste the same line **without** the quotes.
+   Only needed locally: on Firebase App Hosting the server signs in without it (Step 8).
 5. **Check it works:** restart `npm run dev`. The terminal should no longer print `FIREBASE_SERVICE_ACCOUNT not set: using in-memory store`. Submit a report on `/report`, then open **Firestore Database → Data** in the console: a `reports` collection should appear.
 
 ### 5. Passcode, salt and cron secret (you make these up)
@@ -153,7 +153,7 @@ These let the app send the "Did you find a spot?" notification. They come from a
    ```
    NEXT_PUBLIC_VAPID_PUBLIC_KEY=   ← Public Key
    VAPID_PRIVATE_KEY=              ← Private Key (secret)
-   VAPID_SUBJECT=https://ru-parksmart.vercel.app   ← your site URL, or mailto:your-team-email
+   VAPID_SUBJECT=mailto:your-team-email   ← or your site URL
    ```
 3. Generate them **once** and keep them. A new pair breaks every student's existing notification subscription, and the public key is baked in at build time, so changing it needs a redeploy.
 4. On iPhone, push only works after the student uses **Share → Add to Home Screen** and opens the app from the home-screen icon.
@@ -166,7 +166,7 @@ The app has no scheduler of its own, so a free external cron service calls it. D
 2. In the dashboard open **Cronjobs** → **Create cronjob**.
 3. **Common** tab:
    - **Title:** `RU ParkSmart check-ins`
-   - **URL:** `https://<your-site>/api/cron/checkins` (e.g. `https://ru-parksmart.vercel.app/api/cron/checkins`)
+   - **URL:** `https://<your-site>/api/cron/checkins` (the `.hosted.app` URL from Step 8e)
    - **Execution schedule:** **Every minute**.
 4. **Advanced** tab → **Headers** → **Add**:
    - Key: `Authorization`
@@ -174,15 +174,56 @@ The app has no scheduler of its own, so a free external cron service calls it. D
    - **Request method:** `GET`.
 5. Click **Create** (or **Save**), then use **Test run**. A working job returns HTTP 200 with JSON like `{"sent":0,"gone":0,"failed":0,"retrying":0,"expired":0}`. A 401 means the header or secret doesn't match.
 
-### 8. Put the same keys on Vercel (deployed site)
+### 8. Deploy on Firebase App Hosting
 
-`.env.local` only affects your computer. The deployed site needs its own copy.
+`.env.local` only affects your computer. The deployed site reads its settings from [apphosting.yaml](apphosting.yaml) (public values) and Cloud Secret Manager (secrets). Every push to `main` deploys automatically.
 
-1. Go to **https://vercel.com**, sign in with GitHub, click **Add New… → Project**, and **Import** the repository. Framework preset: **Next.js** (detected automatically).
-2. Before the first deploy (or later in **Project → Settings → Environment Variables**), add every variable from your `.env.local` one by one: **Key**, **Value**, environments **Production** and **Preview**. Paste `FIREBASE_SERVICE_ACCOUNT` without the surrounding single quotes.
-3. Set `VAPID_SUBJECT` to the real deployed URL.
-4. After adding or changing any variable, redeploy: **Deployments** tab → **⋯** on the latest deployment → **Redeploy**. `NEXT_PUBLIC_*` values only take effect after a rebuild.
-5. Add the deployed domain to **Firebase → Authentication → Settings → Authorized domains** (Step 4b) and to the CARTO key's referer list (Step 3), then set up the cron job (Step 7).
+App Hosting needs the pay-as-you-go **Blaze** plan (a card on file). The app is set up to stay inside the free allowances, but Google has **no hard spending cap**, so do the cost guards in 8a first.
+
+**8a. Cost guards (before adding a card)**
+1. **Keep Gemini off billing.** Open https://aistudio.google.com/apikey and look at the project next to your key. If it's the same project as your Firebase project, click **Create API key → Create API key in new project** and use that new key instead. Never turn on billing for the Gemini key's project: on a billed project Gemini stops being free.
+2. Leave `ENABLE_MAPS_GROUNDING` at `0` (it's paid).
+3. In the Firebase console, click **Upgrade** (bottom-left, next to "Spark") → **Blaze**, and create or pick a Cloud Billing account. When asked, set a **budget alert of $1**. To add one later: **Google Cloud Console → Billing → Budgets & alerts → Create budget**, amount $1, alerts at 50% / 90% / 100%.
+4. Optional, strongest guard: Google's guide to automatically **disable billing when the budget is hit** (https://cloud.google.com/billing/docs/how-to/disable-billing-with-notifications). It stops all paid services in the project, including the site, until you re-enable billing.
+
+**8b. Fill in apphosting.yaml**
+Replace every `REPLACE_ME` in [apphosting.yaml](apphosting.yaml):
+- The four `NEXT_PUBLIC_FIREBASE_*` values from Step 4d and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` from Step 6. These are public, so they're safe to commit.
+- `VAPID_SUBJECT`: `mailto:` plus a team email (e.g. `mailto:team@example.com`), or the site URL once you know it.
+- Optional: uncomment `NEXT_PUBLIC_CARTO_KEY`.
+
+Don't add `FIREBASE_SERVICE_ACCOUNT`: on App Hosting the server signs in to Firestore with the backend's own Google credentials. Commit and push.
+
+**8c. Store the five secrets**
+From the project folder (the first command opens a browser to sign in):
+```bash
+npx firebase-tools login
+npx firebase-tools apphosting:secrets:set GEMINI_API_KEY --project <your-project-id>
+npx firebase-tools apphosting:secrets:set PILOT_ADMIN_TOKEN --project <your-project-id>
+npx firebase-tools apphosting:secrets:set ID_HASH_SALT --project <your-project-id>
+npx firebase-tools apphosting:secrets:set VAPID_PRIVATE_KEY --project <your-project-id>
+npx firebase-tools apphosting:secrets:set CRON_SECRET --project <your-project-id>
+```
+Each one asks for the value (paste it from `.env.local`). If it offers to add the secret to `apphosting.yaml`, say **No** (it's already there). Set each secret once: every re-set adds a new stored version, and Secret Manager's free allowance counts versions.
+
+**8d. Create the backend**
+1. Firebase console → **Build → App Hosting** → **Get started** (or **Create backend**).
+2. Region: **us-east4** (closest to New Jersey).
+3. Connect GitHub, pick this repository, root directory `/`, live branch `main`, automatic rollouts **on**.
+4. Backend name: `ru-parksmart`. Link it to the existing web app from Step 4d. Click **Finish and deploy**.
+5. Let the backend read the secrets:
+   ```bash
+   npx firebase-tools apphosting:secrets:grantaccess GEMINI_API_KEY,PILOT_ADMIN_TOKEN,ID_HASH_SALT,VAPID_PRIVATE_KEY,CRON_SECRET --backend ru-parksmart --project <your-project-id>
+   ```
+6. If the first rollout failed because it couldn't read a secret, start a new one: backend page → **Rollouts** → **Create rollout** (branch `main`).
+
+**8e. After the first successful rollout**
+1. Copy the site URL from the backend page (it ends in `.hosted.app`).
+2. Add that domain (no `https://`) to **Firebase → Authentication → Settings → Authorized domains** (Step 4b), and `https://<domain>/*` to the CARTO key's referer list (Step 3).
+3. Set up the cron job (Step 7) with that URL.
+4. Check it: open the site, submit a report on `/report`, and see a `reports` collection appear in **Firestore Database → Data**.
+
+To change a public value later, edit `apphosting.yaml` and push. To change a secret, run `apphosting:secrets:set` again, then create a rollout.
 
 ### Troubleshooting
 
@@ -282,10 +323,13 @@ There is no location tracking. Profile and schedule stay on the device, and scre
 
 ## Deploy
 
-Vercel's free Hobby plan (Firebase App Hosting needs the paid Blaze plan).
+Firebase App Hosting, deployed on every push to `main`. Full steps, including the cost guards: [Step 8](#8-deploy-on-firebase-app-hosting).
 
-1. Set every env var in the host, with `VAPID_SUBJECT` set to the deployed URL ([Step 8](#8-put-the-same-keys-on-vercel-deployed-site)).
-2. Add the deployed domain under Firebase **Authentication → Settings → Authorized domains**.
-3. Create the once-a-minute cron job described in [Check-ins](#check-ins). Without it, check-in notifications are never sent (students are still asked when they next open the app).
+1. Cost guards first: Gemini key in a project **without** billing, a $1 budget alert on the Blaze plan.
+2. Public values in [apphosting.yaml](apphosting.yaml); the five secrets in Secret Manager.
+3. Add the `.hosted.app` domain under Firebase **Authentication → Settings → Authorized domains**.
+4. Create the once-a-minute cron job described in [Check-ins](#check-ins). Without it, check-in notifications are never sent (students are still asked when they next open the app).
+
+[apphosting.yaml](apphosting.yaml) caps the app at one server instance and none when idle, so a traffic spike can't multiply compute costs.
 
 The map uses CARTO's basemap tiles (OpenStreetMap data) when `NEXT_PUBLIC_CARTO_KEY` is set. The key is free for non-commercial use up to 5M requests a month: request one at [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey/). Without a key it falls back to the standard OpenStreetMap tiles. To change providers (for example Google Maps, if that gets funded), edit `TILE_URL`, `LABELS_URL` and `ATTRIBUTION` in [components/CampusMap.tsx](components/CampusMap.tsx); the lot and building layers don't depend on the tile provider.

@@ -3,18 +3,23 @@ import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
+import { adminCredentialMode } from "./adminCredentials";
+
 let app: App | null | undefined;
 
-/** Firebase Admin app, or null when FIREBASE_SERVICE_ACCOUNT is not configured. */
+/** Firebase Admin app, or null when Firebase is not configured (see adminCredentialMode). */
 export function adminApp(): App | null {
   if (app !== undefined) return app;
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) {
+  const mode = adminCredentialMode(process.env);
+  if (mode === "none") {
     app = null;
-    return app;
+  } else if (mode === "google-default") {
+    // Firebase App Hosting: project and credentials come from the environment.
+    app = getApps()[0] ?? initializeApp();
+  } else {
+    const creds = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT!);
+    app = getApps()[0] ?? initializeApp({ credential: cert(creds), projectId: creds.project_id });
   }
-  const creds = JSON.parse(raw);
-  app = getApps()[0] ?? initializeApp({ credential: cert(creds), projectId: creds.project_id });
   return app;
 }
 

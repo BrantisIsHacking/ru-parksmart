@@ -11,9 +11,10 @@ export function configurePush(): void {
   if (configured) return;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
-  if (!pub || !priv) throw new Error("VAPID keys are not configured");
+  const subject = process.env.VAPID_SUBJECT;
+  if (!pub || !priv || !subject) throw new Error("VAPID keys or VAPID_SUBJECT are not configured");
   // setVapidDetails validates the subject and key formats and throws on bad values.
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://ru-parksmart.vercel.app", pub, priv);
+  webpush.setVapidDetails(subject, pub, priv);
   configured = true;
 }
 
