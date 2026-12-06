@@ -132,6 +132,11 @@ export default function Pilot() {
             <Stat label="Report agreement" value={pct(s.reportReliability.agreementRate)} sub={`${s.reportReliability.matched} reports matched to counts`} />
             <Stat label="Trip check-ins" value={pct(s.checkins.accuracy)} sub={`${s.checkins.count} answers, prediction matched`} />
             <Stat label="Satisfaction" value={num(s.satisfaction.average, " / 5")} sub={`${s.satisfaction.responses} ratings`} />
+            <Stat
+              label="Helpful Ask answers"
+              value={pct(s.answerFeedback.helpfulRate)}
+              sub={`${s.answerFeedback.responses} votes · ${pct(s.answerFeedback.withRules.helpfulRate)} when rules were checked`}
+            />
             <Stat label="Reports" value={String(s.reports.count)} sub={`${s.reports.reporters} reporters`} />
             <Stat label="Chat messages" value={String(s.chatMessages)} />
             <Stat label="Schedule imports" value={String(s.scheduleImports)} />

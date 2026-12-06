@@ -12,6 +12,13 @@ export interface PilotSummary {
   decisions: { count: number; medianSeconds: number | null; p75Seconds: number | null };
   parkOrRide: { shown: number; followed: number; uptake: number | null };
   satisfaction: { responses: number; average: number | null };
+  /** Thumbs up/down on Ask answers, overall and split by whether the rules engine was used. */
+  answerFeedback: {
+    responses: number;
+    helpfulRate: number | null;
+    withRules: { responses: number; helpfulRate: number | null };
+    withoutRules: { responses: number; helpfulRate: number | null };
+  };
   reports: { count: number; reporters: number };
   prediction: {
     evaluated: number;
@@ -83,6 +90,11 @@ export function summarizePilot(
   const ratings = of("satisfaction")
     .map((e) => Number(e.props?.rating))
     .filter((x) => x >= 1 && x <= 5);
+  const votes = of("answer_feedback").filter((e) => typeof e.props?.helpful === "boolean");
+  const helpful = (vs: MetricEvent[]) => ({
+    responses: vs.length,
+    helpfulRate: vs.length ? round3(vs.filter((e) => e.props?.helpful === true).length / vs.length) : null,
+  });
   const shown = of("parkorride_shown").length;
   const followed = of("parkorride_followed").length;
 
@@ -112,6 +124,11 @@ export function summarizePilot(
     satisfaction: {
       responses: ratings.length,
       average: ratings.length ? round1(ratings.reduce((a, b) => a + b, 0) / ratings.length) : null,
+    },
+    answerFeedback: {
+      ...helpful(votes),
+      withRules: helpful(votes.filter((e) => e.props?.usedRules === true)),
+      withoutRules: helpful(votes.filter((e) => e.props?.usedRules !== true)),
     },
     reports: { count: reports.length, reporters: new Set(reports.map((r) => r.reporter)).size },
     prediction: evaluatePredictions(counts, reports),
