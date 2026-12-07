@@ -3,16 +3,18 @@ import { useState } from "react";
 import { track } from "@/lib/client/identity";
 
 /**
- * Thumbs up/down under one Ask answer. One vote per answer; the vote is logged
- * as an `answer_feedback` event for the pilot dashboard and never blocks the UI.
+ * Thumbs up/down under one Ask answer. Every answer has the quiet icons; only some
+ * (`ask`, see lib/chatFeedback.ts) also show the "Was this helpful?" question.
+ * One vote per answer, logged as an `answer_feedback` event (with whether it was asked)
+ * for the pilot dashboard. It never blocks the UI.
  */
-export function AnswerFeedback({ usedRules }: { usedRules: boolean }) {
+export function AnswerFeedback({ usedRules, ask }: { usedRules: boolean; ask: boolean }) {
   const [vote, setVote] = useState<boolean | null>(null);
 
   const choose = (helpful: boolean) => {
     if (vote !== null) return;
     setVote(helpful);
-    track("answer_feedback", { helpful, usedRules });
+    track("answer_feedback", { helpful, usedRules, asked: ask });
   };
 
   if (vote !== null) {
@@ -23,13 +25,18 @@ export function AnswerFeedback({ usedRules }: { usedRules: boolean }) {
     );
   }
 
+  // Asked: framed buttons next to the question. Not asked: plain icons, like Claude's.
+  const btn = ask
+    ? "btn btn-quiet !min-h-9 !px-2.5 !py-1"
+    : "grid h-9 w-9 place-items-center rounded-[8px] text-muted hover:bg-slab hover:text-ink";
+
   return (
-    <div className="flex items-center gap-1 text-[13px] text-muted">
-      <span className="mr-1 font-semibold">Was this helpful?</span>
-      <button type="button" className="btn btn-quiet !min-h-9 !px-2.5 !py-1" onClick={() => choose(true)} aria-label="Yes, this answer helped">
+    <div className={`flex items-center text-[13px] text-muted ${ask ? "gap-1" : "-ml-2 gap-0"}`}>
+      {ask && <span className="mr-1 font-semibold">Was this helpful?</span>}
+      <button type="button" className={btn} onClick={() => choose(true)} aria-label="Yes, this answer helped">
         <Thumb />
       </button>
-      <button type="button" className="btn btn-quiet !min-h-9 !px-2.5 !py-1" onClick={() => choose(false)} aria-label="No, this answer didn't help">
+      <button type="button" className={btn} onClick={() => choose(false)} aria-label="No, this answer didn't help">
         <Thumb down />
       </button>
     </div>

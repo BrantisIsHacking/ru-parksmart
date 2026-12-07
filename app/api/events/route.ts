@@ -12,7 +12,7 @@ const ALLOWED: Partial<Record<MetricEvent["type"], string[]>> = {
   decision: ["decisionMs", "followedRecommendation", "mode"],
   parkorride_followed: ["mode"],
   satisfaction: ["rating"],
-  answer_feedback: ["helpful", "usedRules"],
+  answer_feedback: ["helpful", "usedRules", "asked"],
 };
 
 export async function POST(req: Request) {

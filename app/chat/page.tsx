@@ -6,10 +6,13 @@ import type { ChatResult, ChatTurn, ToolTrace } from "@/lib/gemini/chat";
 import { chatSuggestions } from "@/lib/chatSuggestions";
 import { AnswerBody } from "@/components/AnswerBody";
 import { AnswerFeedback } from "@/components/AnswerFeedback";
+import { shouldAskFeedback } from "@/lib/chatFeedback";
 
 interface Message extends ChatTurn {
   tools?: ToolTrace[];
   places?: ChatResult["places"];
+  /** This answer shows the "Was this helpful?" question (decided once, when it arrives). */
+  askFeedback?: boolean;
 }
 
 const TOOL_LABEL: Record<string, string> = {
@@ -60,7 +63,8 @@ export default function Chat() {
           classes: profile?.classes.length ? describeClasses(profile.classes) : null,
         },
       });
-      setMessages([...history, { role: "model", text: res.reply, tools: res.tools, places: res.places }]);
+      const askFeedback = shouldAskFeedback(history.some((m) => m.askFeedback), Math.random());
+      setMessages([...history, { role: "model", text: res.reply, tools: res.tools, places: res.places, askFeedback }]);
     } catch (e) {
       setFailed((e as Error).message || "The assistant didn't respond.");
     } finally {
@@ -155,7 +159,7 @@ export default function Chat() {
                   ))}
                 </ul>
               )}
-              <AnswerFeedback usedRules={!!m.tools?.some((t) => RULE_TOOLS.has(t.name))} />
+              <AnswerFeedback usedRules={!!m.tools?.some((t) => RULE_TOOLS.has(t.name))} ask={!!m.askFeedback} />
             </article>
           ),
         )}
