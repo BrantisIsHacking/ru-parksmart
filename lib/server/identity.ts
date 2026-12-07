@@ -40,6 +40,26 @@ export async function reporterFrom(req: Request): Promise<string> {
   return hashId(anon);
 }
 
+/**
+ * The caller's hashed id, but only for a Google-linked account (saved profiles).
+ * Anonymous sessions get 401: they can use the app, but nothing is saved to an account.
+ */
+export async function accountFrom(req: Request): Promise<string> {
+  const auth = adminAuth();
+  if (!auth) throw new HttpError(503, "Sign-in isn't set up on this server");
+  const header = req.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) throw new HttpError(401, "Sign in with Google to save your profile");
+  let decoded: Awaited<ReturnType<typeof auth.verifyIdToken>>;
+  try {
+    decoded = await auth.verifyIdToken(token);
+  } catch {
+    throw new HttpError(401, "Invalid session");
+  }
+  if (!decoded.firebase?.identities?.["google.com"]) throw new HttpError(401, "Sign in with Google to save your profile");
+  return hashId(decoded.uid);
+}
+
 /** Team-only pilot endpoints require the PILOT_ADMIN_TOKEN passcode. */
 export function requirePilotToken(req: Request) {
   const expected = process.env.PILOT_ADMIN_TOKEN;

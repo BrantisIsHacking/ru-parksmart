@@ -19,8 +19,10 @@ env:
   # Firebase console > Project settings > General > Your apps > Web app config.
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     value: "AIzaSyCouza0R6kqdynwowJk1PR1r6ciOo4Dq54"
+  # The site's own domain (not ru-parksmart.firebaseapp.com), so Google sign-in works on
+  # iPhone/Safari through the /__/auth proxy in next.config.ts. Must match the backend URL.
   - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-    value: "ru-parksmart.firebaseapp.com"
+    value: "ru-parksmart--ru-parksmart.us-east4.hosted.app"
   - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
     value: "ru-parksmart"
   - variable: NEXT_PUBLIC_FIREBASE_APP_ID

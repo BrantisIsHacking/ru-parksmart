@@ -6,11 +6,21 @@ export default function Privacy() {
       <h1 className="text-[27px] font-extrabold leading-tight">How ParkSmart handles your data</h1>
 
       <section>
-        <h2>What stays on your phone</h2>
+        <h2>Your profile</h2>
         <p>
-          Your permit type, class schedule and drive time are saved only in this browser. They&apos;re sent along when the app needs them to plan a trip,
-          and our server doesn&apos;t keep them.
+          Your profile is your permit type, drive time and class schedule (rooms, days and times). Where it&apos;s kept depends on whether you sign in:
         </p>
+        <ul>
+          <li>
+            <strong>Not signed in:</strong> it stays in this browser only until you close ParkSmart, and our server doesn&apos;t keep it. It&apos;s sent
+            along when the app needs it to plan a trip.
+          </li>
+          <li>
+            <strong>Signed in with Google:</strong> it&apos;s saved to your account so it&apos;s there next time, on any device. It&apos;s stored under
+            the same scrambled ID as your pilot records. We don&apos;t store your Google name or email; the app shows them on the Profile screen from
+            your sign-in on this device.
+          </li>
+        </ul>
       </section>
 
       <section>
@@ -26,7 +36,7 @@ export default function Privacy() {
             Anonymous usage: opening the app, which lot you chose, how long choosing took, whether you took a park-and-ride suggestion, and a 1 to 5
             rating.
           </li>
-          <li>All of it is tied to a random, scrambled ID, never to a name, email, student ID, license plate or location.</li>
+          <li>All of it is tied to a random, scrambled ID, never to a name, email, student ID, license plate or location. Signing in keeps the same ID.</li>
           <li>These records are kept until the pilot data is deleted (see below).</li>
         </ul>
       </section>
@@ -58,8 +68,9 @@ export default function Privacy() {
           <a className="link" href="/onboarding">
             Profile
           </a>{" "}
-          and choose &ldquo;Erase my data on this phone&rdquo; to clear your profile, anonymous ID and check-in settings. Pilot records are deleted once
-          the overall results are compiled.
+          and choose &ldquo;Erase my data&rdquo; to clear your profile, anonymous ID and check-in settings from this phone. If you&apos;re signed in, it
+          also deletes the profile saved to your account and signs you out. Signing out removes your profile from this phone but keeps it in your
+          account. Pilot records are deleted once the overall results are compiled.
         </p>
       </section>
     </article>

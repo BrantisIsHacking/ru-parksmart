@@ -123,6 +123,18 @@ Free Spark plan is enough. This step gives you **five** values: the four `NEXT_P
    Only needed locally: on Firebase App Hosting the server signs in without it (Step 8).
 5. **Check it works:** restart `npm run dev`. The terminal should no longer print `FIREBASE_SERVICE_ACCOUNT not set: using in-memory store`. Submit a report on `/report`, then open **Firestore Database → Data** in the console: a `reports` collection should appear.
 
+### 4f. Google sign-in (saves profiles)
+
+Students can sign in with Google on the Profile screen to keep their profile across visits and devices. Signing in links Google to their anonymous account, so their ID and pilot records stay the same. Without signing in, the profile lasts only for the visit.
+
+1. Firebase console → **Build → Authentication → Sign-in method** → **Add new provider** → **Google** → **Enable**, choose a **support email**, **Save**.
+2. Local dev works with the default `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=ru-parksmart.firebaseapp.com` (`localhost` is already an authorized domain).
+3. The deployed site uses its own domain as the auth domain (set in [apphosting.yaml](apphosting.yaml)), with Firebase's sign-in pages proxied through `/__/auth/` ([next.config.ts](next.config.ts)). Safari and iPhones block the default setup. After the first deploy (Step 8e):
+   - Check that `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` in `apphosting.yaml` is exactly your `.hosted.app` domain (no `https://`), and push if you change it.
+   - Google Cloud Console → **APIs & Services → Credentials** (https://console.cloud.google.com/apis/credentials?project=ru-parksmart) → **OAuth 2.0 Client IDs** → **Web client (auto created by Google Service)** → **Authorized redirect URIs** → **Add URI**: `https://<your .hosted.app domain>/__/auth/handler` → **Save**. It can take a few minutes to apply.
+   - The domain must also be in Firebase **Authentication → Settings → Authorized domains** (Step 8e).
+4. **Check it works:** on the deployed site, open **Profile → Sign in with Google**, pick an account, set a permit, **Save**, then open the site on another device or browser and sign in: the same permit appears. In Firestore, a `profiles` collection appears.
+
 ### 5. Passcode, salt and cron secret (you make these up)
 
 `PILOT_ADMIN_TOKEN`, `ID_HASH_SALT` and `CRON_SECRET` aren't from any website: they're random secrets you generate. This command works on Windows, Mac and Linux:
@@ -221,7 +233,8 @@ Each one asks for the value (paste it from `.env.local`). If it offers to add th
 1. Copy the site URL from the backend page (it ends in `.hosted.app`).
 2. Add that domain (no `https://`) to **Firebase → Authentication → Settings → Authorized domains** (Step 4b), and `https://<domain>/*` to the CARTO key's referer list (Step 3).
 3. Set up the cron job (Step 7) with that URL.
-4. Check it: open the site, submit a report on `/report`, and see a `reports` collection appear in **Firestore Database → Data**.
+4. Finish Google sign-in for the deployed domain: Step 4f, item 3 (auth domain + OAuth redirect URI).
+5. Check it: open the site, submit a report on `/report`, and see a `reports` collection appear in **Firestore Database → Data**.
 
 To change a public value later, edit `apphosting.yaml` and push. To change a secret, run `apphosting:secrets:set` again, then create a rollout.
 
@@ -319,7 +332,7 @@ Enter manual counts on `/pilot` at scheduled times (for example 9:50, 10:15, 12:
 
 ## Privacy
 
-There is no location tracking. Profile and schedule stay on the device, and screenshots are never stored. Stored rows are tied to a salted hash of an anonymous ID; there are no names, emails or student IDs. Every "I'm going to Lot X" tap stores a trip (lot, planned park time, predicted status, hashed ID) until the pilot data is deleted, even if the student declines check-ins. If check-ins are on, the trip also holds a push notification address, deleted once the question is sent or the trip ends (within 12 hours; a retried send keeps it for up to an hour). The server accepts only allow-listed metric events, and all database access goes through the server. See `/privacy`.
+There is no location tracking, and screenshots are never stored. Signed out, the profile (permit, drive time, classes) lasts only for the visit (sessionStorage). Signed in with Google, it is saved in Firestore `profiles/{hashed id}` through `/api/profile`, which accepts only Google-linked tokens and validates every field ([lib/profileSchema.ts](lib/profileSchema.ts)); the Google name and email are never stored. Stored rows are tied to a salted hash of an anonymous ID; there are no names, emails or student IDs. Every "I'm going to Lot X" tap stores a trip (lot, planned park time, predicted status, hashed ID) until the pilot data is deleted, even if the student declines check-ins. If check-ins are on, the trip also holds a push notification address, deleted once the question is sent or the trip ends (within 12 hours; a retried send keeps it for up to an hour). The server accepts only allow-listed metric events, and all database access goes through the server. See `/privacy`.
 
 ## Deploy
 

@@ -225,6 +225,17 @@ export interface ClassEntry {
 
 export type ClassReviewField = "course" | "building" | "room" | "days" | "time";
 
+/** A student's profile: on the device when signed out, saved to their account when signed in. */
+export interface Profile {
+  permitId: string | null;
+  commuteMin: number | null;
+  classes: ClassEntry[];
+  /** Last lot the student chose, to prefill the report screen. */
+  lastLotId: string | null;
+  decisions: number;
+  ratedSatisfaction: boolean;
+}
+
 export interface MetricEvent {
   id?: string;
   type:

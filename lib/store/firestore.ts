@@ -1,5 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
-import type { ManualCount, MetricEvent, Report, Trip, TripOutcome, TrustRecord } from "../types";
+import type { ManualCount, MetricEvent, Profile, Report, Trip, TripOutcome, TrustRecord } from "../types";
 import type { BaselineCache, Store } from "./types";
 
 // Collections: reports, trust (doc id = hashed reporter), events, counts, trips, outcomes,
@@ -128,5 +128,15 @@ export class FirestoreStore implements Store {
   }
   async putBaselineCache(c: BaselineCache) {
     await this.db.collection("meta").doc("baselines").set(c);
+  }
+  async getProfile(id: string) {
+    const d = await this.db.collection("profiles").doc(id).get();
+    return d.exists ? ((d.data() as { profile: Profile }).profile ?? null) : null;
+  }
+  async putProfile(id: string, p: Profile) {
+    await this.db.collection("profiles").doc(id).set({ profile: p, updatedAt: new Date().toISOString() });
+  }
+  async deleteProfile(id: string) {
+    await this.db.collection("profiles").doc(id).delete();
   }
 }

@@ -1,4 +1,4 @@
-import type { ManualCount, MetricEvent, Report, Trip, TripOutcome, TrustRecord } from "../types";
+import type { ManualCount, MetricEvent, Profile, Report, Trip, TripOutcome, TrustRecord } from "../types";
 import type { BaselineCache, Store } from "./types";
 
 /** Dev-only store. Data lives in the server process and is lost on restart. */
@@ -12,6 +12,7 @@ export class MemoryStore implements Store {
   private outcomes: TripOutcome[] = [];
   private seq = 0;
   private baselineCache: BaselineCache | null = null;
+  private profiles = new Map<string, Profile>();
 
   private id() {
     return `m${++this.seq}`;
@@ -103,5 +104,14 @@ export class MemoryStore implements Store {
   }
   async putBaselineCache(c: BaselineCache) {
     this.baselineCache = c;
+  }
+  async getProfile(id: string) {
+    return this.profiles.get(id) ?? null;
+  }
+  async putProfile(id: string, p: Profile) {
+    this.profiles.set(id, p);
+  }
+  async deleteProfile(id: string) {
+    this.profiles.delete(id);
   }
 }

@@ -1,5 +1,5 @@
 import type { LotBaseline } from "../data";
-import type { ManualCount, MetricEvent, Report, Trip, TripOutcome, TrustRecord } from "../types";
+import type { ManualCount, MetricEvent, Profile, Report, Trip, TripOutcome, TrustRecord } from "../types";
 
 /** Persistence used by the API routes. Firestore in production, memory in dev. */
 export interface Store {
@@ -32,6 +32,10 @@ export interface Store {
   /** Learned baselines cached across instances (Firestore doc meta/baselines). */
   getBaselineCache(): Promise<BaselineCache | null>;
   putBaselineCache(c: BaselineCache): Promise<void>;
+  /** Profiles of Google-signed-in students, keyed by their hashed id (doc profiles/{id}). */
+  getProfile(id: string): Promise<Profile | null>;
+  putProfile(id: string, p: Profile): Promise<void>;
+  deleteProfile(id: string): Promise<void>;
 }
 
 export interface BaselineCache {

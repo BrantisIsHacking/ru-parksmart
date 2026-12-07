@@ -4,7 +4,8 @@ import { ClassEditor, EMPTY_CLASS, needsCheck } from "@/components/ClassEditor";
 import { useBuildings } from "@/lib/client/buildings";
 import { classTimeProblems, hasTimeProblem, resolveClassBuilding } from "@/lib/classes";
 import { api } from "@/lib/client/identity";
-import { clearProfile, useProfile } from "@/lib/client/profile";
+import { AccountCard } from "@/components/AccountCard";
+import { eraseProfile, useProfile } from "@/lib/client/profile";
 import rules from "@/data/rules.v2026-fall.json";
 import type { ClassEntry } from "@/lib/types";
 
@@ -199,12 +200,27 @@ export default function Onboarding() {
   const firstBadTime = badTimes.indexOf(true);
   const timesOk = firstBadTime === -1;
 
-  const save = () => {
-    if (!timesOk) return;
-    const valid = classes.filter((c) => c.building.trim() && c.days.length && /^\d{2}:\d{2}$/.test(c.start));
+  // What the form holds, as profile fields.
+  const formFields = () => ({
+    permitId: permitId || null,
     // A resident's leftover drive time would otherwise show a "Leave by" time they don't need.
-    update({ permitId, commuteMin: drivesIn(primary) ? Number(commute) || null : null, classes: valid });
+    commuteMin: drivesIn(primary) ? Number(commute) || null : null,
+    classes: classes.filter((c) => c.building.trim() && c.days.length && /^\d{2}:\d{2}$/.test(c.start)),
+  });
+
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!timesOk || saving) return;
+    setSaving(true);
+    // Signed in, this waits for the server; if it fails, the device copy is retried on the next visit.
+    await update(formFields()).catch(() => {});
     window.location.href = "/";
+  };
+
+  // Before Google sign-in: keep what's typed so far for this visit, so it can be saved to the new account.
+  const keepFormForSignIn = () => {
+    const f = formFields();
+    if (f.permitId || f.classes.length) return update(f);
   };
 
   // The hang tag is small: show "Cook/Douglass resident", not the residence hall.
@@ -221,6 +237,8 @@ export default function Onboarding() {
         <h1 className="text-[27px] font-extrabold leading-tight">Your commute</h1>
         <p className="text-muted">Fill these in once, top to bottom. The plan screen does the rest.</p>
       </div>
+
+      <AccountCard beforeSignIn={keepFormForSignIn} />
 
       <section className="profile-section" aria-labelledby="permit-head">
         <SectionHead id="permit-head" title="Permit" done={!!permitId} status={permitId ? "Set" : pending ? "One more choice" : "Required"} />
@@ -382,8 +400,8 @@ export default function Onboarding() {
       </section>
 
       <div className="profile-save space-y-1.5">
-        <button className="btn btn-primary w-full" disabled={!permitId || !timesOk} onClick={save}>
-          Save and see my plan
+        <button className="btn btn-primary w-full" disabled={!permitId || !timesOk || saving} aria-busy={saving} onClick={save}>
+          {saving ? "Saving…" : "Save and see my plan"}
         </button>
         {!permitId ? (
           <p className="text-center text-[13px] text-muted">Choose your permit above to save.</p>
@@ -416,15 +434,18 @@ export default function Onboarding() {
         {confirmErase ? (
           <div className="space-y-2 pt-1" role="group" aria-labelledby="erase-q">
             <p id="erase-q" className="text-[15px]">
-              <span className="font-bold">Erase everything on this phone?</span>{" "}
-              <span className="text-muted">This clears your permit, drive time, classes, anonymous ID and check-in settings. It can&apos;t be undone.</span>
+              <span className="font-bold">Erase your data?</span>{" "}
+              <span className="text-muted">
+                This clears your permit, drive time, classes, anonymous ID and check-in settings on this phone. If you&apos;re signed in, it also deletes the
+                profile saved to your account and signs you out. It can&apos;t be undone.
+              </span>
             </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 className="profile-danger"
-                onClick={() => {
-                  clearProfile();
+                onClick={async () => {
+                  await eraseProfile().catch(() => {});
                   window.location.reload();
                 }}
               >
@@ -437,7 +458,7 @@ export default function Onboarding() {
           </div>
         ) : (
           <button type="button" className="profile-quiet-btn" onClick={() => setConfirmErase(true)}>
-            Erase my data on this phone
+            Erase my data
           </button>
         )}
       </div>

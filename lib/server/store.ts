@@ -7,7 +7,7 @@ import { adminDb } from "./firebaseAdmin";
 // Survive Next.js dev hot reloads so the memory store keeps its data.
 // Bump STORE_VERSION whenever the Store interface changes: a running dev server
 // then replaces its cached store (which would lack the new methods) on the next reload.
-const STORE_VERSION = 2;
+const STORE_VERSION = 3;
 const g = globalThis as unknown as { __rupsStore?: { version: number; store: Store } };
 
 export function getStore(): Store {

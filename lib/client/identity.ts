@@ -1,9 +1,10 @@
 "use client";
-// Anonymous identity. With Firebase configured: anonymous auth, ID token sent as
-// a Bearer token. Without it (dev): a random id kept in localStorage.
-// No names, emails or student IDs are ever collected.
+// Identity. With Firebase configured: an anonymous account, optionally linked to Google
+// (lib/client/account.ts) so the profile is saved; its ID token goes out as a Bearer token.
+// Without Firebase (dev): a random id kept in localStorage.
+// No names, emails or student IDs are stored by ParkSmart.
 import { getApps, initializeApp } from "firebase/app";
-import { getAuth, signInAnonymously, type Auth } from "firebase/auth";
+import { getAuth, getRedirectResult, GoogleAuthProvider, signInAnonymously, signInWithCredential, type Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -11,19 +12,33 @@ const firebaseConfig = {
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
-const firebaseEnabled = !!firebaseConfig.apiKey;
+export const firebaseEnabled = !!firebaseConfig.apiKey;
 
 let authPromise: Promise<Auth> | null = null;
 
-function firebaseAuth(): Promise<Auth> {
+export function firebaseAuth(): Promise<Auth> {
   authPromise ??= (async () => {
     const app = getApps()[0] ?? initializeApp(firebaseConfig);
     const auth = getAuth(app);
     await auth.authStateReady();
+    await finishRedirectSignIn(auth);
     if (!auth.currentUser) await signInAnonymously(auth);
     return auth;
   })();
   return authPromise;
+}
+
+/** Complete a Google sign-in that fell back to a full-page redirect (blocked popup). */
+async function finishRedirectSignIn(auth: Auth) {
+  try {
+    await getRedirectResult(auth);
+  } catch (e) {
+    // The Google account already has a ParkSmart profile from another device: use that account.
+    const code = (e as { code?: string }).code;
+    const cred = code === "auth/credential-already-in-use" ? GoogleAuthProvider.credentialFromError(e as never) : null;
+    if (cred) await signInWithCredential(auth, cred).catch(() => {});
+    else if (code) console.warn("[ru-parksmart] Google sign-in didn't finish:", code);
+  }
 }
 
 function localAnonId(): string {
