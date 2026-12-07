@@ -33,9 +33,6 @@ env:
   # The site URL (App Hosting backend page), or mailto:<team email>.
   - variable: VAPID_SUBJECT
     value: "https://ru-parksmart--ru-parksmart.us-east4.hosted.app"
-  # Optional CARTO key (README Step 3).
-  - variable: NEXT_PUBLIC_CARTO_KEY
-    value: "cb1_5g9q_1_f4989b1f81e4eeae5e202763"
 
   - variable: GEMINI_MODEL
     value: gemini-3.5-flash-lite

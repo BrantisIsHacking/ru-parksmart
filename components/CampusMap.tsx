@@ -11,21 +11,17 @@ import { STATUS_HEX } from "@/lib/client/format";
 import type { LatLng, LotStatus } from "@/lib/types";
 import type { ClassMark, MapLotRow, MapRoute, MapSelection, MapFocus } from "./mapTypes";
 
-// With NEXT_PUBLIC_CARTO_KEY set, CARTO's light basemap (OpenStreetMap data, labels drawn
-// above our shapes) keeps buildings and lots readable. Without a key, CARTO shows an
-// "API key required" watermark, so fall back to the standard OpenStreetMap tiles.
+// Standard OpenStreetMap tiles: free, no key. Use is light enough for OSM's tile policy
+// (https://operations.osmfoundation.org/policies/tiles/), which requires the credit below.
 // To change providers, edit these constants.
-const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_KEY;
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const RUTGERS = ' · Buildings &amp; lots: <a href="https://maps.rutgers.edu">Rutgers</a>';
-const TILE_URL = CARTO_KEY
-  ? `https://basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`
-  : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-/** Street labels on top of the lot and building shapes (CARTO only; OSM tiles include labels). */
-const LABELS_URL = CARTO_KEY ? `https://basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}` : null;
-const ATTRIBUTION = CARTO_KEY ? `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>${RUTGERS}` : `${OSM}${RUTGERS}`;
-/** OSM's public tiles stop at zoom 19. */
-const MAX_TILE_ZOOM = CARTO_KEY ? 20 : 19;
+const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTRIBUTION = `${OSM}${RUTGERS}`;
+/** Deepest zoom the tile server has. Past it Leaflet enlarges these tiles instead of requesting missing ones (a blank map). */
+const MAX_NATIVE_ZOOM = 19;
+/** Deepest zoom the map allows. */
+const MAX_ZOOM = 20;
 
 const NB_CENTER: LatLng = { lat: 40.5005, lng: -74.4495 };
 const SCARLET = "#cc0033";
@@ -154,13 +150,13 @@ export default function CampusMap(props: CampusMapProps) {
       center={NB_CENTER}
       zoom={14}
       minZoom={13}
-      maxZoom={19}
+      maxZoom={MAX_ZOOM}
       zoomControl={false}
       scrollWheelZoom
       attributionControl
       className="h-full w-full"
     >
-      <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={MAX_TILE_ZOOM} />
+      <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxNativeZoom={MAX_NATIVE_ZOOM} maxZoom={MAX_ZOOM} />
       <FocusController focus={focus} />
       <SizeWatcher />
       <ClickAndZoom onPoint={(p) => cb.current.onSelectPoint(p)} onZoom={setZoom} />
@@ -262,8 +258,6 @@ export default function CampusMap(props: CampusMapProps) {
         <CircleMarker center={selection.point} radius={9} pathOptions={{ color: "#fff", weight: 3, fillColor: SCARLET, fillOpacity: 1 }} interactive={false} />
       )}
 
-      {/* Labels above the shapes so street names stay readable. */}
-      {LABELS_URL && <TileLayer url={LABELS_URL} maxZoom={MAX_TILE_ZOOM} pane="markerPane" />}
     </MapContainer>
   );
 }

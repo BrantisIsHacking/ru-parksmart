@@ -20,7 +20,6 @@ The app runs with no keys at all: storage is in memory, the map uses free OpenSt
 | `GEMINI_API_KEY` | Chat assistant and schedule-screenshot import | Yes | Yes | [Step 1](#1-gemini-api-key-google-ai-studio) |
 | `GEMINI_MODEL` | Which Gemini model to call | Has a default | Has a default | [Step 1](#1-gemini-api-key-google-ai-studio) |
 | `ENABLE_MAPS_GROUNDING` | Assistant answers place questions with Google Maps (paid) | No | No | [Step 2](#2-optional-grounding-with-google-maps-needs-billing) |
-| `NEXT_PUBLIC_CARTO_KEY` | Cleaner CARTO map style (OpenStreetMap tiles without it) | Nice to have | Nice to have | [Step 3](#3-optional-carto-basemaps-key-nicer-map-tiles) |
 | `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` | Anonymous sign-in in the browser | No | **Yes** | [Step 4](#4-firebase-anonymous-sign-in--firestore-database) |
 | `FIREBASE_SERVICE_ACCOUNT` | Saves reports, counts and trips in Firestore; verifies sign-ins on the server | No | **Yes** | [Step 4](#4-firebase-anonymous-sign-in--firestore-database) |
 | `PILOT_ADMIN_TOKEN` | Passcode for the team-only `/pilot` dashboard | No | **Yes** | [Step 5](#5-passcode-salt-and-cron-secret-you-make-these-up) |
@@ -58,21 +57,9 @@ Lets the assistant answer "where's the entrance to Hill Center?"-style questions
 2. Set `ENABLE_MAPS_GROUNDING=1` in `.env.local` and restart.
 3. Set a budget alert first: **Google Cloud Console → Billing → Budgets & alerts → Create budget**.
 
-### 3. Optional: CARTO Basemaps key (nicer map tiles)
+### 3. Map tiles (nothing to do)
 
-Without it, the map uses standard OpenStreetMap tiles and works fine. With it, the map uses CARTO's lighter style with street names drawn above the lots.
-
-1. Go to **https://carto.com/basemaps/apikey/** and click **Request a key**. No account is needed; the key arrives by email.
-2. Fill in the form:
-   - **About you:** your email; project name `RU ParkSmart`; commercial use: **No — personal, hobby, academic, or a non-profit** (free up to 5M requests a month).
-   - **About this key:** name it `RU ParkSmart – web map`.
-   - **Restrictions:** turn on **Restrict to specific websites (Referer)** and add `http://localhost:3000/*` and your deployed site, e.g. `https://ru-parksmart--<project-id>.us-east4.hosted.app/*` (Step 8e). Leave **mobile apps** and **origin IPs** off.
-   - Read and accept the **CARTO Basemaps Terms**. The map already shows the required "© OpenStreetMap contributors, © CARTO" credit.
-3. Put the emailed key in `.env.local` and restart:
-   ```
-   NEXT_PUBLIC_CARTO_KEY=your-carto-key
-   ```
-4. **Check it works:** the map should have a light style and no "API key required" watermark. If tiles are blank, the referer restriction doesn't include the address in your browser bar.
+The map uses the standard OpenStreetMap tiles: free, no key, nothing to set up.
 
 ### 4. Firebase (anonymous sign-in + Firestore database)
 
@@ -202,7 +189,6 @@ App Hosting needs the pay-as-you-go **Blaze** plan (a card on file). The app is 
 Replace every `REPLACE_ME` in [apphosting.yaml](apphosting.yaml):
 - The four `NEXT_PUBLIC_FIREBASE_*` values from Step 4d and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` from Step 6. These are public, so they're safe to commit.
 - `VAPID_SUBJECT`: `mailto:` plus a team email (e.g. `mailto:team@example.com`), or the site URL once you know it.
-- Optional: uncomment `NEXT_PUBLIC_CARTO_KEY`.
 
 Don't add `FIREBASE_SERVICE_ACCOUNT`: on App Hosting the server signs in to Firestore with the backend's own Google credentials. Commit and push.
 
@@ -231,7 +217,7 @@ Each one asks for the value (paste it from `.env.local`). If it offers to add th
 
 **8e. After the first successful rollout**
 1. Copy the site URL from the backend page (it ends in `.hosted.app`).
-2. Add that domain (no `https://`) to **Firebase → Authentication → Settings → Authorized domains** (Step 4b), and `https://<domain>/*` to the CARTO key's referer list (Step 3).
+2. Add that domain (no `https://`) to **Firebase → Authentication → Settings → Authorized domains** (Step 4b).
 3. Set up the cron job (Step 7) with that URL.
 4. Finish Google sign-in for the deployed domain: Step 4f, item 3 (auth domain + OAuth redirect URI).
 5. Check it: open the site, submit a report on `/report`, and see a `reports` collection appear in **Firestore Database → Data**.
@@ -243,8 +229,6 @@ To change a public value later, edit `apphosting.yaml` and push. To change a sec
 | Symptom | Likely cause |
 |---|---|
 | Every request fails with 401 / "Sign-in required"; no lots load | Firebase client vars and `FIREBASE_SERVICE_ACCOUNT` aren't set together (Step 4), or the domain isn't in **Authorized domains** |
-| Map shows an "API key required" watermark | `NEXT_PUBLIC_CARTO_KEY` missing or not applied: restart `npm run dev` / redeploy |
-| Map tiles are blank with a CARTO key | The CARTO key's referer list doesn't include this address (Step 3) |
 | Chat says "The assistant isn't configured yet", or a 403 | `GEMINI_API_KEY` missing, mistyped, or from a Workspace account with AI Studio disabled |
 | Chat answers 429 | Free-tier rate limit; wait a minute. With `ENABLE_MAPS_GROUNDING=1` and no billing, set it back to `0` |
 | `/pilot` says "Wrong pilot passcode" or 503 | `PILOT_ADMIN_TOKEN` doesn't match, or isn't set on that environment |
@@ -345,4 +329,4 @@ Firebase App Hosting, deployed on every push to `main`. Full steps, including th
 
 [apphosting.yaml](apphosting.yaml) caps the app at one server instance and none when idle, so a traffic spike can't multiply compute costs.
 
-The map uses CARTO's basemap tiles (OpenStreetMap data) when `NEXT_PUBLIC_CARTO_KEY` is set. The key is free for non-commercial use up to 5M requests a month: request one at [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey/). Without a key it falls back to the standard OpenStreetMap tiles. To change providers (for example Google Maps, if that gets funded), edit `TILE_URL`, `LABELS_URL` and `ATTRIBUTION` in [components/CampusMap.tsx](components/CampusMap.tsx); the lot and building layers don't depend on the tile provider.
+The map uses the standard OpenStreetMap tiles (no key), which is fine for a pilot under [OSM's tile policy](https://operations.osmfoundation.org/policies/tiles/); heavy production traffic should move to a paid tile provider. To change providers (for example Google Maps, if that gets funded), edit `TILE_URL` and `ATTRIBUTION` in [components/CampusMap.tsx](components/CampusMap.tsx); the lot and building layers don't depend on the tile provider.
