@@ -35,6 +35,24 @@ describe("summarizePilot", () => {
     expect(s.satisfaction.average).toBe(4.5);
   });
 
+  it("summarizes thumbs up/down on Ask answers", () => {
+    const events = [
+      ev("answer_feedback", "a", { helpful: true, usedRules: true }),
+      ev("answer_feedback", "b", { helpful: true, usedRules: true }),
+      ev("answer_feedback", "b", { helpful: false, usedRules: false }),
+      ev("answer_feedback", "c", { helpful: "yes" }), // ignored: not a boolean
+    ];
+    const s = summarizePilot(events, [], []);
+    expect(s.answerFeedback.responses).toBe(3);
+    expect(s.answerFeedback.helpfulRate).toBe(0.667);
+    expect(s.answerFeedback.withRules).toEqual({ responses: 2, helpfulRate: 1 });
+    expect(s.answerFeedback.withoutRules).toEqual({ responses: 1, helpfulRate: 0 });
+  });
+
+  it("has no feedback rate before anyone votes", () => {
+    expect(summarizePilot([], [], []).answerFeedback.helpfulRate).toBeNull();
+  });
+
   it("scores report reliability against manual counts", () => {
     const counts: ManualCount[] = [{ lotId: "LIV-915", occupied: 390, capacity: 400, countedAt: at(10, 15), counter: "t" }];
     const reports: Report[] = [

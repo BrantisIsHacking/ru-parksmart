@@ -12,6 +12,7 @@ const ALLOWED: Partial<Record<MetricEvent["type"], string[]>> = {
   decision: ["decisionMs", "followedRecommendation", "mode"],
   parkorride_followed: ["mode"],
   satisfaction: ["rating"],
+  answer_feedback: ["helpful", "usedRules"],
 };
 
 export async function POST(req: Request) {
@@ -30,6 +31,9 @@ export async function POST(req: Request) {
     if (body.type === "satisfaction") {
       const r = Number(props.rating);
       if (!(r >= 1 && r <= 5)) throw new HttpError(400, "rating must be 1-5");
+    }
+    if (body.type === "answer_feedback" && typeof props.helpful !== "boolean") {
+      throw new HttpError(400, "helpful must be true or false");
     }
     const lotId = body.lotId && lotById(body.lotId) ? body.lotId : null;
     await logEvent(body.type, reporter, props, lotId);

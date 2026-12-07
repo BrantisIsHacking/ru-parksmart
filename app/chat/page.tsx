@@ -5,6 +5,7 @@ import { describeClasses, useProfile } from "@/lib/client/profile";
 import type { ChatResult, ChatTurn, ToolTrace } from "@/lib/gemini/chat";
 import { chatSuggestions } from "@/lib/chatSuggestions";
 import { AnswerBody } from "@/components/AnswerBody";
+import { AnswerFeedback } from "@/components/AnswerFeedback";
 
 interface Message extends ChatTurn {
   tools?: ToolTrace[];
@@ -19,6 +20,9 @@ const TOOL_LABEL: Record<string, string> = {
   find_building: "Found the building",
   ask_maps: "Asked Google Maps",
 };
+
+/** Tools that answer from the official permit rules, not from Gemini's own knowledge. */
+const RULE_TOOLS = new Set(["check_permit", "plan_park_or_ride"]);
 
 export default function Chat() {
   const [profile] = useProfile();
@@ -151,6 +155,7 @@ export default function Chat() {
                   ))}
                 </ul>
               )}
+              <AnswerFeedback usedRules={!!m.tools?.some((t) => RULE_TOOLS.has(t.name))} />
             </article>
           ),
         )}

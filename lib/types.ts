@@ -236,6 +236,7 @@ export interface MetricEvent {
     | "schedule_import"
     | "report"
     | "satisfaction"
+    | "answer_feedback"
     | "trip_outcome";
   reporter: string;
   lotId?: string | null;
