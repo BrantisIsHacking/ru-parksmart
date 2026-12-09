@@ -41,7 +41,11 @@ function watch() {
   if (watching || !firebaseEnabled) return;
   watching = true;
   // onIdTokenChanged (not onAuthStateChanged): linking Google keeps the same user, so only a token refresh reports it.
-  void firebaseAuth().then((auth) => onIdTokenChanged(auth, (user) => publish(accountOf(user))));
+  firebaseAuth().then(
+    (auth) => onIdTokenChanged(auth, (user) => publish(accountOf(user))),
+    // Firebase unreachable or misconfigured: carry on signed out (this visit only) rather than load forever.
+    () => publish({ status: "signedOut" }),
+  );
 }
 
 /** The current account, or null until Firebase has loaded. */

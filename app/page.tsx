@@ -146,10 +146,17 @@ export default function Home() {
 
   const load = useCallback(
     async (override?: TripRequest) => {
-      if (!profile?.permitId) return;
+      if (!profile) return;
       setLoading(true);
       setError(null);
       try {
+        // No permit yet: the map still shows every lot and how full it's likely to be; the plan waits for a permit.
+        if (!profile.permitId) {
+          const status = (await fetch("/api/status").then((res) => res.json())) as { lots: MapLotRow[] };
+          setRec(null);
+          setRows(status.lots);
+          return;
+        }
         const [r, status] = await Promise.all([
           api<RecommendResponse>("/api/recommend", {
             permitId: profile.permitId,
@@ -173,21 +180,18 @@ export default function Home() {
         setLoading(false);
       }
     },
-    [profile?.permitId, profile?.classes, profile?.commuteMin, flyTo],
+    [profile, flyTo],
   );
 
+  const profileReady = !!profile;
   useEffect(() => {
     if (!profile) return;
-    if (!profile.permitId) {
-      window.location.replace("/onboarding");
-      return;
-    }
-    track("app_open");
+    if (profile.permitId) track("app_open");
     openedAt.current = Date.now();
     load();
     // Run once per profile load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.permitId]);
+  }, [profileReady, profile?.permitId]);
 
   // Show the check-in card when the student opened the notification, or when park time + 5 min has passed.
   // Re-checked when the app comes back to the foreground, and by a timer while the page stays open.
@@ -436,7 +440,8 @@ export default function Home() {
     void load({ ...req, arriveBy });
   };
 
-  if (!profile?.permitId) return <p className="pt-10 text-muted">Loading your plan…</p>;
+  if (!profile) return <p className="pt-10 text-muted">Loading your plan…</p>;
+  const hasPermit = !!profile.permitId;
 
   const plan = rec?.plan;
   const best = plan?.recommended ?? null;
@@ -705,7 +710,8 @@ export default function Home() {
 
           {view === "plan" && (
             <>
-              {!rec && !error && <SignSkeleton />}
+              {!hasPermit && <PermitPrompt />}
+              {hasPermit && !rec && !error && <SignSkeleton />}
 
               {rec && !plan && (
                 <section className="sign">
@@ -1007,6 +1013,25 @@ function AllLots({ rows, onSelect, loading, onRefresh }: { rows: MapLotRow[]; on
           </details>
         );
       })}
+    </section>
+  );
+}
+
+/** No permit yet: everything on the map works, and this explains how to get a plan. */
+function PermitPrompt() {
+  return (
+    <section className="sign">
+      <div className="sign-face space-y-3">
+        <h1 className="text-[24px] font-extrabold leading-tight">Get a parking plan</h1>
+        <p className="text-on-sign-muted">
+          Add your permit and classes, and ParkSmart picks the lot for your next class. No sign-in needed: without one,
+          they&apos;re kept until you close ParkSmart.
+        </p>
+        <a href="/onboarding" className="btn btn-on-sign w-full">
+          Add my permit and classes
+        </a>
+        <p className="text-[13px] text-on-sign-muted">Meanwhile, the map shows how full every lot is likely to be.</p>
+      </div>
     </section>
   );
 }

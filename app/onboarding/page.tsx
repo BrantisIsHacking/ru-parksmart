@@ -229,6 +229,7 @@ export default function Onboarding() {
   const tag = tagParts(primaryLabel);
   const tagSize = tag.name.length > 10 ? "profile-tag-name-l" : tag.name.length > 6 ? "profile-tag-name-m" : "";
   const toCheck = classes.filter(needsCheck).length;
+  const hasClasses = formFields().classes.length > 0;
   const minutes = Number(commute);
 
   return (
@@ -241,7 +242,7 @@ export default function Onboarding() {
       <AccountCard beforeSignIn={keepFormForSignIn} />
 
       <section className="profile-section" aria-labelledby="permit-head">
-        <SectionHead id="permit-head" title="Permit" done={!!permitId} status={permitId ? "Set" : pending ? "One more choice" : "Required"} />
+        <SectionHead id="permit-head" title="Permit" done={!!permitId} status={permitId ? "Set" : pending ? "One more choice" : "Needed for a plan"} />
         <div className="flex items-start gap-4">
           {/* The hang tag re-hangs whenever the permit changes. */}
           {primaryLabel ? (
@@ -400,11 +401,11 @@ export default function Onboarding() {
       </section>
 
       <div className="profile-save space-y-1.5">
-        <button className="btn btn-primary w-full" disabled={!permitId || !timesOk || saving} aria-busy={saving} onClick={save}>
-          {saving ? "Saving…" : "Save and see my plan"}
+        <button className="btn btn-primary w-full" disabled={!(permitId || hasClasses) || !timesOk || saving} aria-busy={saving} onClick={save}>
+          {saving ? "Saving…" : permitId ? "Save and see my plan" : "Save my classes"}
         </button>
-        {!permitId ? (
-          <p className="text-center text-[13px] text-muted">Choose your permit above to save.</p>
+        {!permitId && !hasClasses ? (
+          <p className="text-center text-[13px] text-muted">Choose your permit or add a class to save.</p>
         ) : !timesOk ? (
           <p className="text-center text-[13px] font-semibold">
             Some class times don&apos;t work.{" "}
