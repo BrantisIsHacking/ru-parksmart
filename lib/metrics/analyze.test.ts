@@ -28,7 +28,6 @@ describe("summarizePilot", () => {
       ev("satisfaction", "b", { rating: 4 }),
     ];
     const s = summarizePilot(events, [], []);
-    expect(s.participants).toBe(2);
     expect(s.decisions.count).toBe(2);
     expect(s.decisions.medianSeconds).toBe(30);
     expect(s.parkOrRide.uptake).toBe(0.5);

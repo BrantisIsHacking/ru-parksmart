@@ -1,14 +1,18 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { UsagePanel } from "@/components/UsagePanel";
 import lotsData from "@/data/lots.json";
 import { byLotName, groupByCampus } from "@/lib/campus";
 import { clock } from "@/lib/client/format";
 import type { PilotSummary } from "@/lib/metrics/analyze";
+import type { UsageSummary } from "@/lib/metrics/usage";
 import type { ManualCount } from "@/lib/types";
 
 interface SummaryResponse {
   storage: "firestore" | "memory";
   summary: PilotSummary;
+  usage: UsageSummary;
+  savedProfiles: number;
   recentCounts: ManualCount[];
 }
 
@@ -97,6 +101,8 @@ export default function Pilot() {
             <p className="curb-note text-[15px]">In-memory storage: data is lost when the server restarts. Configure FIREBASE_SERVICE_ACCOUNT (or deploy on Firebase App Hosting) before the pilot.</p>
           )}
 
+          <UsagePanel usage={data.usage} savedProfiles={data.savedProfiles} />
+
           <section className="panel panel-pad space-y-3">
             <h2 className="text-[17px] font-bold">Manual lot count (ground truth)</h2>
             <form className="grid grid-cols-2 gap-2" onSubmit={submitCount}>
@@ -124,8 +130,7 @@ export default function Pilot() {
           </section>
 
           <section className="grid grid-cols-2 gap-3">
-            <Stat label="Participants" value={String(s.participants)} />
-            <Stat label="App opens" value={String(s.appOpens)} />
+            <Stat label="Plan screen opens" value={String(s.appOpens)} sub="With a permit set" />
             <Stat label="Median decision time" value={num(s.decisions.medianSeconds, " s")} sub={`${s.decisions.count} decisions, slowest quarter above ${num(s.decisions.p75Seconds, " s")}`} />
             <Stat label="Park-or-ride uptake" value={pct(s.parkOrRide.uptake)} sub={`${s.parkOrRide.followed} of ${s.parkOrRide.shown} suggestions`} />
             <Stat label="Prediction accuracy" value={pct(s.prediction.accuracy)} sub={`${s.prediction.evaluated} counts, ${pct(s.prediction.grayShare)} with not enough data`} />

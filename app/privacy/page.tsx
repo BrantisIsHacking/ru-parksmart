@@ -33,7 +33,7 @@ export default function Privacy() {
           </li>
           <li>Your check-in answers: found a spot easily, had to circle, or lot was full.</li>
           <li>
-            Anonymous usage: opening the app, which lot you chose, how long choosing took, whether you took a park-and-ride suggestion, and a 1 to 5
+            Anonymous usage: which days you opened the app (to count how many people use it and come back), which lot you chose, how long choosing took, whether you took a park-and-ride suggestion, and a 1 to 5
             rating.
           </li>
           <li>All of it is tied to a random, scrambled ID, never to a name, email, student ID, license plate or location. Signing in keeps the same ID.</li>

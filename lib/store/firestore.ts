@@ -139,4 +139,8 @@ export class FirestoreStore implements Store {
   async deleteProfile(id: string) {
     await this.db.collection("profiles").doc(id).delete();
   }
+  async countProfiles() {
+    // Counted by Firestore itself: one read per 1,000 profiles, and no profile is loaded.
+    return (await this.db.collection("profiles").count().get()).data().count;
+  }
 }

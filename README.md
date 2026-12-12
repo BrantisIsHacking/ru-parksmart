@@ -302,6 +302,7 @@ The response reports `{ sent, gone, failed, retrying, expired }`. A send that fa
 
 Collected automatically and shown on `/pilot`, with CSV export:
 
+- **Users**: total, active today / last 7 / last 30 days, how many came back on another day, saved Google profiles, a 14-day chart, and how many people used each feature. A user is one scrambled ID (one browser, or one Google account). Visits are counted on every screen except `/pilot`, once a day per open tab; the team's own use of the app is included.
 - **Decision time**: from opening the app to tapping "I'm going to Lot X". Compare it with a baseline survey in which students time their usual decision.
 - **Prediction accuracy**: each manual count is replayed against what the app would have shown at that moment. The page shows a confusion matrix and the share of Gray answers.
 - **Park-or-ride uptake**: how often a park-and-ride suggestion was shown, and how often students followed it.

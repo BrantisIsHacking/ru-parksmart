@@ -36,6 +36,7 @@ export interface Store {
   getProfile(id: string): Promise<Profile | null>;
   putProfile(id: string, p: Profile): Promise<void>;
   deleteProfile(id: string): Promise<void>;
+  countProfiles(): Promise<number>;
 }
 
 export interface BaselineCache {

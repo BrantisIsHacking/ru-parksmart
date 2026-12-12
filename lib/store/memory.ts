@@ -114,4 +114,7 @@ export class MemoryStore implements Store {
   async deleteProfile(id: string) {
     this.profiles.delete(id);
   }
+  async countProfiles() {
+    return this.profiles.size;
+  }
 }

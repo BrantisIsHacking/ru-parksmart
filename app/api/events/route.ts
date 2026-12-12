@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 
 // Only these client-side events are accepted, each with a fixed set of props.
 const ALLOWED: Partial<Record<MetricEvent["type"], string[]>> = {
+  visit: [],
   app_open: [],
   decision: ["decisionMs", "followedRecommendation", "mode"],
   parkorride_followed: ["mode"],

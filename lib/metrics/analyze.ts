@@ -7,7 +7,6 @@ import { reportAgrees, reportsMatchingCount } from "../reports/trust";
 import type { LotStatus, ManualCount, MetricEvent, Report, TripOutcome } from "../types";
 
 export interface PilotSummary {
-  participants: number;
   appOpens: number;
   decisions: { count: number; medianSeconds: number | null; p75Seconds: number | null };
   parkOrRide: { shown: number; followed: number; uptake: number | null };
@@ -113,7 +112,6 @@ export function summarizePilot(
   const checkinMatches = scored.filter((o) => expected[o.value] === o.predictedStatus).length;
 
   return {
-    participants: new Set(events.map((e) => e.reporter)).size,
     appOpens: of("app_open").length,
     decisions: {
       count: decisionSecs.length,

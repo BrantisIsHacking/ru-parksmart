@@ -239,6 +239,9 @@ export interface Profile {
 export interface MetricEvent {
   id?: string;
   type:
+    /** Any student screen opened, once a day per tab: what user counts are based on. */
+    | "visit"
+    /** The Plan screen opened with a permit set. */
     | "app_open"
     | "decision"
     | "parkorride_shown"

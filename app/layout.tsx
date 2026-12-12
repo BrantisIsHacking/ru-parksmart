@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Nav } from "@/components/Nav";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { VisitTracker } from "@/components/VisitTracker";
 import "./globals.css";
 
 // Overpass descends from Highway Gothic, the lettering on US road signs.
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Nav />
         </div>
         <ServiceWorker />
+        <VisitTracker />
       </body>
     </html>
   );
