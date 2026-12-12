@@ -3,7 +3,7 @@
 // bold/link spans, and source tags ([Rule], [Prediction], ...) pulled out so
 // the UI can show them as chips. Pure and dependency-free so it runs anywhere.
 
-export type SourceTag = "rule" | "prediction" | "reports" | "schedule" | "maps";
+export type SourceTag = "rule" | "prediction" | "reports" | "schedule" | "traffic" | "maps";
 export interface Span { text: string; bold?: boolean; href?: string }
 export interface Line { label?: string; spans: Span[]; sources: SourceTag[] }
 export type Block =
@@ -20,6 +20,7 @@ const TAG_MAP: Record<string, SourceTag> = {
   "student report": "reports",
   reports: "reports",
   schedule: "schedule",
+  traffic: "traffic",
   maps: "maps",
   "google maps": "maps",
 };

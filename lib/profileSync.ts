@@ -7,7 +7,7 @@ export interface ProfileCache {
   dirty: boolean;
 }
 
-const hasContent = (p: Profile | null): p is Profile => !!p && (!!p.permitId || p.classes.length > 0 || p.commuteMin !== null);
+const hasContent = (p: Profile | null): p is Profile => !!p && (!!p.permitId || p.classes.length > 0 || p.commuteMin !== null || !!p.homeZip);
 
 /**
  * Which profile a student sees after signing in (or loading signed in), and whether it

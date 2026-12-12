@@ -5,6 +5,7 @@ import type { Profile } from "./types";
 export const EMPTY_PROFILE: Profile = {
   permitId: null,
   commuteMin: null,
+  homeZip: null,
   classes: [],
   lastLotId: null,
   decisions: 0,

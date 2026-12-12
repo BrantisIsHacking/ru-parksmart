@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ClassEditor, EMPTY_CLASS, needsCheck } from "@/components/ClassEditor";
+import { TownPicker } from "@/components/TownPicker";
 import { useBuildings } from "@/lib/client/buildings";
 import { classTimeProblems, hasTimeProblem, resolveClassBuilding } from "@/lib/classes";
 import { api } from "@/lib/client/identity";
@@ -8,6 +9,9 @@ import { AccountCard } from "@/components/AccountCard";
 import { eraseProfile, useProfile } from "@/lib/client/profile";
 import rules from "@/data/rules.v2026-fall.json";
 import type { ClassEntry } from "@/lib/types";
+
+/** Asking for a town is pointless unless the server can look up traffic (README Step 3). */
+const TRAFFIC = process.env.NEXT_PUBLIC_ENABLE_TRAFFIC === "1";
 
 type PermitRow = { id: string; label: string; kind?: string };
 const PERMITS = rules.permits as PermitRow[];
@@ -141,6 +145,7 @@ export default function Onboarding() {
   const [secondary, setSecondary] = useState("");
   const permitId = primary && secondary && takesSecondary(primary) ? `${primary}+${secondary}` : primary;
   const [commute, setCommute] = useState("");
+  const [homeZip, setHomeZip] = useState<string | null>(null);
   const [classes, setClasses] = useState<ClassEntry[]>([]);
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState<ImportResult | null>(null);
@@ -161,6 +166,7 @@ export default function Onboarding() {
     setResident(group ? p : "");
     setSecondary(sec);
     setCommute(profile.commuteMin ? String(profile.commuteMin) : "");
+    setHomeZip(profile.homeZip);
     setClasses(profile.classes);
   }, [profile]);
 
@@ -205,6 +211,7 @@ export default function Onboarding() {
     permitId: permitId || null,
     // A resident's leftover drive time would otherwise show a "Leave by" time they don't need.
     commuteMin: drivesIn(primary) ? Number(commute) || null : null,
+    homeZip: drivesIn(primary) ? homeZip : null,
     classes: classes.filter((c) => c.building.trim() && c.days.length && /^\d{2}:\d{2}$/.test(c.start)),
   });
 
@@ -316,7 +323,15 @@ export default function Onboarding() {
 
       <AnimatedPresence show={drivesIn(primary)}>
         <section className="profile-section" aria-labelledby="drive-head">
-          <SectionHead id="drive-head" title="Drive time" done={minutes > 0} status={minutes > 0 ? `${minutes} min` : "Optional"} />
+          <SectionHead id="drive-head" title="Drive to campus" done={minutes > 0 || !!homeZip} status={homeZip ? "Set" : minutes > 0 ? `${minutes} min` : "Optional"} />
+          {TRAFFIC && (
+            <div className="mb-4">
+              <TownPicker zip={homeZip} onChange={setHomeZip} />
+              <p id="town-hint" className="profile-hint mt-2">
+                The plan then checks traffic to each campus, so it can tell you when to leave and which campus is quicker to reach. We keep only the ZIP code.
+              </p>
+            </div>
+          )}
           <label htmlFor="commute-min" className="block text-[15px] font-semibold">
             How long is your usual drive to campus?
           </label>
@@ -333,7 +348,7 @@ export default function Onboarding() {
             <span className="font-semibold text-muted">minutes</span>
           </div>
           <p id="commute-hint" className="profile-hint mt-2">
-            With it, the plan screen tells you when to leave home.
+            {TRAFFIC ? "Used for when to leave if you skip your town, or if traffic can't be checked." : "With it, the plan screen tells you when to leave home."}
           </p>
         </section>
       </AnimatedPresence>

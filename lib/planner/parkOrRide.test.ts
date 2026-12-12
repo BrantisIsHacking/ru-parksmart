@@ -34,6 +34,35 @@ describe("latestDeparture", () => {
 
 const LIVINGSTON_FLEX = ["LIV-915", "LIV-916", "LIV-107", "LIV-108", "LIV-111"];
 
+describe("planTrip with traffic", () => {
+  // After 5 PM a Busch commuter can use lots on several campuses.
+  const input = { permitId: "commuter-busch", destination: findBuilding("HLL")!, arriveBy: at(18, 30), estimates: new Map<string, LotEstimate>() };
+  const campusOf = (id?: string) => LOTS.find((l) => l.id === id)?.campus;
+  const drives = (busch: number, other: number) =>
+    new Map((["busch", "livingston", "college_ave", "cook_douglass"] as const).map((c) => [c, { min: c === "busch" ? busch : other, trafficMin: 0, live: true }]));
+
+  it("ranks the same when every campus is the same drive, and reports the drive", () => {
+    const plain = planTrip(input);
+    const same = planTrip({ ...input, drives: drives(30, 30) });
+    expect(campusOf(plain.recommended?.lotId)).toBe("busch");
+    expect(same.recommended?.lotId).toBe(plain.recommended?.lotId);
+    expect(same.recommended?.drive?.min).toBe(30);
+    expect(plain.recommended?.drive).toBeNull();
+  });
+
+  it("switches campus, and says why, when traffic makes the usual one much slower", () => {
+    const plan = planTrip({ ...input, drives: drives(90, 20) });
+    expect(campusOf(plan.recommended?.lotId)).not.toBe("busch");
+    expect(plan.notes.join()).toContain("70 minutes quicker to drive to than Busch");
+  });
+
+  it("doesn't switch over a couple of minutes", () => {
+    const plan = planTrip({ ...input, drives: drives(32, 30) });
+    expect(campusOf(plan.recommended?.lotId)).toBe("busch");
+    expect(plan.notes).toEqual([]);
+  });
+});
+
 describe("planTrip", () => {
   it("recommends the Yellow Lot for a Livingston commuter when it is likely open", () => {
     const estimates = new Map([["LIV-915", est("LIV-915", "green")]]);

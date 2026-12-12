@@ -7,6 +7,7 @@ const SOURCE: Record<SourceTag, { label: string; title: string; className: strin
   prediction: { label: "Estimate", title: "A prediction of how full the lot will be", className: "src-chip src-estimate" },
   reports: { label: "Student reports", title: "Based on recent reports from other students", className: "src-chip" },
   schedule: { label: "Bus schedule", title: "Scheduled bus times, not live tracking", className: "src-chip" },
+  traffic: { label: "Traffic", title: "Drive time with traffic, from TomTom", className: "src-chip" },
   maps: { label: "Google Maps", title: "Place information from Google Maps", className: "src-chip" },
 };
 

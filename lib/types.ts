@@ -229,11 +229,22 @@ export type ClassReviewField = "course" | "building" | "room" | "days" | "time";
 export interface Profile {
   permitId: string | null;
   commuteMin: number | null;
+  /** ZIP code they drive from, for traffic. A key into data/zips.json; never an address. */
+  homeZip: string | null;
   classes: ClassEntry[];
   /** Last lot the student chose, to prefill the report screen. */
   lastLotId: string | null;
   decisions: number;
   ratedSatisfaction: boolean;
+}
+
+/** A drive from the student's ZIP to a campus, with traffic. */
+export interface DriveTime {
+  min: number;
+  /** How many of those minutes are traffic, compared with empty roads. */
+  trafficMin: number;
+  /** True: the roads right now. False: a forecast for the arrival time. */
+  live: boolean;
 }
 
 export interface MetricEvent {

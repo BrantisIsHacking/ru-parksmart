@@ -1,5 +1,6 @@
 // Validation for profiles saved to a student's account. The server stores only what
 // passes here, so a modified client can't write junk or oversized data.
+import zipsJson from "@/data/zips.json";
 import { ACTIVE_RULES, lotById } from "./data";
 import type { Campus, ClassEntry, ClassReviewField, Profile } from "./types";
 
@@ -8,6 +9,7 @@ const MAX_TEXT = 120;
 const CAMPUSES: Campus[] = ["livingston", "busch", "college_ave", "cook_douglass"];
 const REVIEW_FIELDS: ClassReviewField[] = ["course", "building", "room", "days", "time"];
 const PERMIT_IDS = new Set(ACTIVE_RULES.permits.map((p) => p.id));
+const ZIPS = new Set(zipsJson.zips.map((z) => z[0]));
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export { EMPTY_PROFILE } from "./profileDefaults";
@@ -55,5 +57,6 @@ export function sanitizeProfile(raw: unknown): Profile | null {
     .slice(0, MAX_CLASSES);
   const lastLotId = typeof raw.lastLotId === "string" && lotById(raw.lastLotId) ? raw.lastLotId : null;
   const decisions = typeof raw.decisions === "number" && Number.isInteger(raw.decisions) && raw.decisions >= 0 ? Math.min(raw.decisions, 1_000_000) : 0;
-  return { permitId, commuteMin, classes, lastLotId, decisions, ratedSatisfaction: raw.ratedSatisfaction === true };
+  const homeZip = typeof raw.homeZip === "string" && ZIPS.has(raw.homeZip) ? raw.homeZip : null;
+  return { permitId, commuteMin, homeZip, classes, lastLotId, decisions, ratedSatisfaction: raw.ratedSatisfaction === true };
 }

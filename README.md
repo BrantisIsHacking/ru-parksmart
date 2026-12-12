@@ -20,6 +20,7 @@ The app runs with no keys at all: storage is in memory, the map uses free OpenSt
 | `GEMINI_API_KEY` | Chat assistant and schedule-screenshot import | Yes | Yes | [Step 1](#1-gemini-api-key-google-ai-studio) |
 | `GEMINI_MODEL` | Which Gemini model to call | Has a default | Has a default | [Step 1](#1-gemini-api-key-google-ai-studio) |
 | `ENABLE_MAPS_GROUNDING` | Assistant answers place questions with Google Maps (paid) | No | No | [Step 2](#2-optional-grounding-with-google-maps-needs-billing) |
+| `TOMTOM_API_KEY`, `NEXT_PUBLIC_ENABLE_TRAFFIC` | Drive times with traffic, from the student's town | No | Nice to have | [Step 3](#3-optional-tomtom-key-traffic) |
 | `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` | Anonymous sign-in in the browser | No | **Yes** | [Step 4](#4-firebase-anonymous-sign-in--firestore-database) |
 | `FIREBASE_SERVICE_ACCOUNT` | Saves reports, counts and trips in Firestore; verifies sign-ins on the server | No | **Yes** | [Step 4](#4-firebase-anonymous-sign-in--firestore-database) |
 | `PILOT_ADMIN_TOKEN` | Passcode for the team-only `/pilot` dashboard | No | **Yes** | [Step 5](#5-passcode-salt-and-cron-secret-you-make-these-up) |
@@ -57,9 +58,22 @@ Lets the assistant answer "where's the entrance to Hill Center?"-style questions
 2. Set `ENABLE_MAPS_GROUNDING=1` in `.env.local` and restart.
 3. Set a budget alert first: **Google Cloud Console → Billing → Budgets & alerts → Create budget**.
 
-### 3. Map tiles (nothing to do)
+### 3. Optional: TomTom key (traffic)
 
-The map uses the standard OpenStreetMap tiles: free, no key, nothing to set up.
+Students can add the town they drive from. The plan then uses the drive to each campus with traffic, both for "Leave by" and to choose between campuses. Without a key, the town box is hidden and the typed drive time is used.
+
+1. Sign up at **https://developer.tomtom.com**. The free plan is 20,000 routing requests a month and needs **no credit card: don't add one**, so there is nothing to charge.
+2. Copy the API key from the dashboard into `.env.local`, and turn the town box on:
+   ```
+   TOMTOM_API_KEY=...
+   NEXT_PUBLIC_ENABLE_TRAFFIC=1
+   ```
+3. **Check it works:** restart `npm run dev`, pick a commuter permit and a town on **Profile**, then plan a trip: the sign shows "… min drive in current traffic". If it doesn't, look for a `[traffic]` line in the terminal.
+4. **For the deployed site:** run `npx firebase-tools apphosting:secrets:set TOMTOM_API_KEY --project <your-project-id>` and `npx firebase-tools apphosting:secrets:grantaccess TOMTOM_API_KEY --backend ru-parksmart --project <your-project-id>`. Then uncomment the two Traffic variables at the end of [apphosting.yaml](apphosting.yaml) and push. Create the secret first, or the rollout fails. This is the sixth secret, and Secret Manager's free allowance is six versions: set it once.
+
+The server makes at most 600 lookups a day ([lib/server/traffic.ts](lib/server/traffic.ts)), shares them between students from the same ZIP code, and falls back to the typed drive time if TomTom doesn't answer.
+
+(The map itself needs no key: it uses the standard OpenStreetMap tiles.)
 
 ### 4. Firebase (anonymous sign-in + Firestore database)
 
@@ -243,6 +257,7 @@ To change a public value later, edit `apphosting.yaml` and push. To change a sec
 | Congestion estimator: baseline + class-wave prior + trust-weighted reports → Green/Yellow/Red/Gray with sources and confidence | [lib/congestion/](lib/congestion/) |
 | Reporter reliability (Kpark-style) | [lib/reports/trust.ts](lib/reports/trust.ts) |
 | Park-or-ride planner (scheduled buses) | [lib/planner/parkOrRide.ts](lib/planner/parkOrRide.ts) |
+| Drive times with traffic | [lib/server/traffic.ts](lib/server/traffic.ts) |
 | Gemini system instruction (show this in the deck) | [lib/gemini/systemPrompt.ts](lib/gemini/systemPrompt.ts) |
 | Function declarations and the tool loop | [lib/gemini/tools.ts](lib/gemini/tools.ts), [lib/gemini/chat.ts](lib/gemini/chat.ts) |
 | Grounding with Google Maps (`ask_maps` tool) | [lib/gemini/mapsGrounding.ts](lib/gemini/mapsGrounding.ts) |
@@ -272,6 +287,7 @@ node scripts/import-soc.mjs          # building codes + rooms classes meet in (r
 | [data/lots.json](data/lots.json) lots, [data/rules.v2026-fall.json](data/rules.v2026-fall.json) | DOTS permit catalog `https://wcip.ipo.rutgers.edu/data.json`. Each permit's lots are base64-encoded HTML links with coordinates; the hours come from its schedule. Hand-written extras (the Yellow Lot daily permit) live in [data/rules.manual.json](data/rules.manual.json). |
 | [data/buildings.json](data/buildings.json), [public/geo/](public/geo/) outlines, refined lot coordinates | The Rutgers campus map feed behind [maps.rutgers.edu](https://maps.rutgers.edu): about 700 NB buildings with official codes (TIL, ARC, HLL…) and addresses, plus lot outlines. Lots the catalog places only roughly get their coordinates from the matching outline. |
 | [data/busStops.json](data/busStops.json) | OpenStreetMap through Overpass (© OpenStreetMap contributors, ODbL). |
+| [data/zips.json](data/zips.json) | GeoNames postal codes (CC BY 4.0) within 120 km, by `scripts/import-zips.mjs`. |
 | [data/busRoutes.json](data/busRoutes.json) | Weekday A, B, C, EE, F, H, LX, REXB and REXL from the DOTS route PDFs, transcribed into [scripts/build-bus-routes.mjs](scripts/build-bus-routes.mjs). |
 | [data/buildingCodes.json](data/buildingCodes.json) | The public Rutgers Schedule of Classes API (`https://classes.rutgers.edu/soc/api/courses.json?year=2026&term=9&campus=NB`, no key): every building code and room NB classes meet in, linked to campus-map buildings. Codes the map labels differently (ABW/ABE → Academic Building, PAB, RWH…) are linked in [data/buildingCodes.manual.json](data/buildingCodes.manual.json); the script lists any code still unlinked. Schedule import uses it to resolve codes, suggest the right building for a misread code ("LWH" → Lucy Stone Hall, LSH) and the right room for a misread room ("B209" → B269), and Gemini gets the code list as a reading aid. Defaults to Fall 2026 + Spring 2027; pass `year:term` pairs to change (term 1 = Spring, 9 = Fall). On Windows, use Node to fetch it: `curl` can fail Rutgers' certificate revocation check. |
 
@@ -317,7 +333,7 @@ Enter manual counts on `/pilot` at scheduled times (for example 9:50, 10:15, 12:
 
 ## Privacy
 
-There is no location tracking, and screenshots are never stored. Signed out, the profile (permit, drive time, classes) lasts only for the visit (sessionStorage). Signed in with Google, it is saved in Firestore `profiles/{hashed id}` through `/api/profile`, which accepts only Google-linked tokens and validates every field ([lib/profileSchema.ts](lib/profileSchema.ts)); the Google name and email are never stored. Stored rows are tied to a salted hash of an anonymous ID; there are no names, emails or student IDs. Every "I'm going to Lot X" tap stores a trip (lot, planned park time, predicted status, hashed ID) until the pilot data is deleted, even if the student declines check-ins. If check-ins are on, the trip also holds a push notification address, deleted once the question is sent or the trip ends (within 12 hours; a retried send keeps it for up to an hour). The server accepts only allow-listed metric events, and all database access goes through the server. See `/privacy`.
+There is no location tracking (for traffic, TomTom gets the center of the student's ZIP code from our server, and nothing else), and screenshots are never stored. Signed out, the profile (permit, drive time, home ZIP code, classes) lasts only for the visit (sessionStorage). Signed in with Google, it is saved in Firestore `profiles/{hashed id}` through `/api/profile`, which accepts only Google-linked tokens and validates every field ([lib/profileSchema.ts](lib/profileSchema.ts)); the Google name and email are never stored. Stored rows are tied to a salted hash of an anonymous ID; there are no names, emails or student IDs. Every "I'm going to Lot X" tap stores a trip (lot, planned park time, predicted status, hashed ID) until the pilot data is deleted, even if the student declines check-ins. If check-ins are on, the trip also holds a push notification address, deleted once the question is sent or the trip ends (within 12 hours; a retried send keeps it for up to an hour). The server accepts only allow-listed metric events, and all database access goes through the server. See `/privacy`.
 
 ## Deploy
 

@@ -21,6 +21,7 @@ export async function POST(req: Request) {
       permitId: typeof body.profile?.permitId === "string" ? body.profile.permitId.slice(0, 64) : null,
       classes: typeof body.profile?.classes === "string" ? body.profile.classes.slice(0, 1000) : null,
       commuteMin: Number(body.profile?.commuteMin) || null,
+      homeZip: typeof body.profile?.homeZip === "string" ? body.profile.homeZip.slice(0, 5) : null,
     };
     const result = await runChat(messages, profile);
     await logEvent("chat_message", reporter, {

@@ -6,7 +6,7 @@ import type { ClassEntry } from "@/lib/types";
 export const runtime = "nodejs";
 
 /**
- * Home-screen recommendation. Body: { permitId, classes?, destination?, arriveBy?, commuteMin? }.
+ * Home-screen recommendation. Body: { permitId, classes?, destination?, arriveBy?, commuteMin?, homeZip? }.
  * Uses the next class today when destination/arriveBy are not given.
  */
 export async function POST(req: Request) {
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
       destinationPoint?: { lat?: unknown; lng?: unknown; label?: unknown };
       arriveBy?: string;
       commuteMin?: number;
+      homeZip?: unknown;
     };
     const p = body.destinationPoint;
     const destinationPoint =
@@ -50,6 +51,7 @@ export async function POST(req: Request) {
         destinationPoint: nextClass ? null : destinationPoint,
         arriveBy,
         commuteMin: body.commuteMin,
+        homeZip: typeof body.homeZip === "string" ? body.homeZip : null,
         now,
       });
     } catch (e) {

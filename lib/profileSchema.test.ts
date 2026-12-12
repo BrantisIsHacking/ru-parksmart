@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_PROFILE, MAX_CLASSES, sanitizeProfile } from "./profileSchema";
 
 const cls = { course: "Linear Optimization", building: "Tillett Hall", buildingId: "b1", buildingCode: "TIL", room: "254", campus: "livingston", days: [1, 3], start: "10:20", end: "11:40" };
-const base = { ...EMPTY_PROFILE, permitId: "commuter-livingston", commuteMin: 25, classes: [cls], lastLotId: "LIV-105", decisions: 4, ratedSatisfaction: true };
+const base = { ...EMPTY_PROFILE, permitId: "commuter-livingston", commuteMin: 25, homeZip: "08817", classes: [cls], lastLotId: "LIV-105", decisions: 4, ratedSatisfaction: true };
 
 describe("sanitizeProfile", () => {
   it("keeps a valid profile as is", () => {
@@ -26,6 +26,7 @@ describe("sanitizeProfile", () => {
     expect(sanitizeProfile({ ...base, commuteMin: 0 })?.commuteMin).toBeNull();
     expect(sanitizeProfile({ ...base, commuteMin: 500 })?.commuteMin).toBeNull();
     expect(sanitizeProfile({ ...base, commuteMin: "20" })?.commuteMin).toBeNull();
+    expect(sanitizeProfile({ ...base, homeZip: "12 Main St, Edison" })?.homeZip).toBeNull();
   });
 
   it(`keeps at most ${MAX_CLASSES} classes and drops broken ones`, () => {

@@ -60,6 +60,8 @@ export default function Chat() {
         profile: {
           permitId: profile?.permitId,
           commuteMin: profile?.commuteMin,
+          // For traffic lookups on our server; the AI isn't told it.
+          homeZip: profile?.homeZip,
           classes: profile?.classes.length ? describeClasses(profile.classes) : null,
         },
       });

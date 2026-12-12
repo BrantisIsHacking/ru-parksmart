@@ -2,13 +2,14 @@ import "server-only";
 // Shared server operations used by both the API routes and Gemini's tools,
 // so the assistant and the app UI always give the same answer.
 import { COUNT_MAX_AGE_MIN, estimateLot, OUTCOME_MAX_AGE_MIN, REPORT_MAX_AGE_MIN } from "../congestion/estimator";
-import { LOTS } from "../data";
+import { LOTS, lotById } from "../data";
 import { resolvePlace, type DestinationPoint } from "../places";
 import { planTrip, type TripPlan } from "../planner/parkOrRide";
 import { campusParts, campusTimeOnDay, parseHHMM } from "../time";
 import type { ClassEntry, LotEstimate } from "../types";
 import { getBaselines } from "./baselines";
 import { getStore } from "./store";
+import { driveTimes } from "./traffic";
 
 export async function estimatesFor(forTime: Date, now = new Date()): Promise<Map<string, LotEstimate>> {
   const since = new Date(Math.min(forTime.getTime(), now.getTime()) - REPORT_MAX_AGE_MIN * 60_000);
@@ -65,7 +66,7 @@ export function nextClassToday(classes: ClassEntry[], now = new Date()): (ClassE
 
 export interface Recommendation {
   plan: TripPlan;
-  /** When to leave home, if the student gave a commute time. */
+  /** When to leave home, from the drive with traffic, or else the drive time the student typed. */
   leaveBy: string | null;
 }
 
@@ -77,6 +78,7 @@ export async function recommend(opts: {
   destinationPoint?: DestinationPoint | null;
   arriveBy: Date;
   commuteMin?: number | null;
+  homeZip?: string | null;
   now?: Date;
 }): Promise<Recommendation> {
   const place = resolvePlace(opts.destination, opts.destinationPoint);
@@ -84,10 +86,16 @@ export async function recommend(opts: {
   // Estimate congestion for roughly when the student will be parking.
   const parkingTime = new Date(Math.max(now.getTime(), opts.arriveBy.getTime() - 15 * 60_000));
   const estimates = await estimatesFor(parkingTime, now);
-  const plan = planTrip({ permitId: opts.permitId, destination: place, arriveBy: opts.arriveBy, estimates });
+  const input = { permitId: opts.permitId, destination: place, arriveBy: opts.arriveBy, estimates };
+  let plan = planTrip(input);
+  if (opts.homeZip && plan.recommended) {
+    // Look up only the campuses this plan could send them to, then rank again with the drive included.
+    const campuses = [...new Set([plan.recommended, ...plan.alternatives].map((o) => lotById(o.lotId)!.campus))].sort();
+    const drives = await driveTimes(opts.homeZip, campuses, new Date(plan.recommended.parkBy), now);
+    if (drives) plan = planTrip({ ...input, drives });
+  }
+  const driveMin = plan.recommended?.drive?.min ?? opts.commuteMin;
   const leaveBy =
-    plan.recommended && opts.commuteMin
-      ? new Date(new Date(plan.recommended.parkBy).getTime() - opts.commuteMin * 60_000).toISOString()
-      : null;
+    plan.recommended && driveMin ? new Date(new Date(plan.recommended.parkBy).getTime() - driveMin * 60_000).toISOString() : null;
   return { plan, leaveBy };
 }

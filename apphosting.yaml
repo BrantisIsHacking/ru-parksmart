@@ -64,3 +64,11 @@ env:
     secret: CRON_SECRET
     availability:
       - RUNTIME
+
+  # --- Traffic (README Step 3) ---
+  - variable: NEXT_PUBLIC_ENABLE_TRAFFIC
+    value: "1"
+  - variable: TOMTOM_API_KEY
+    secret: TOMTOM_API_KEY
+    availability:
+      - RUNTIME

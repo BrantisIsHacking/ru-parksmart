@@ -163,6 +163,7 @@ export default function Home() {
             classes: profile.classes,
             // Residents already live on campus: no "leave home by" time.
             commuteMin: profile.permitId.startsWith("resident-") ? null : profile.commuteMin,
+            homeZip: profile.permitId.startsWith("resident-") ? null : profile.homeZip,
             ...(override ?? {}),
           }),
           fetch(`/api/status?permit=${encodeURIComponent(profile.permitId)}`).then((res) => res.json() as Promise<{ lots: MapLotRow[] }>),
@@ -737,6 +738,13 @@ export default function Home() {
                         <p className="text-[44px] font-black leading-[0.95] tracking-tight tabular-nums">
                           {clock(rec?.leaveBy && !chosen ? rec.leaveBy : showing.parkBy)}
                         </p>
+                        {showing.drive && !chosen && (
+                          <p className="mt-1.5 text-[15px] text-on-sign-muted">
+                            {showing.drive.min} min drive {showing.drive.live ? "in current traffic" : "in the traffic expected then"}
+                            {showing.drive.trafficMin > 0 ? `, ${showing.drive.trafficMin} min more than on clear roads` : ""}.{" "}
+                            <span className="whitespace-nowrap">Traffic by TomTom.</span>
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -808,7 +816,10 @@ export default function Home() {
                               <span className="min-w-0 flex-1 space-y-1">
                                 <span className="block font-bold leading-snug">{o.lotName}</span>
                                 <StatusBadge status={o.status} />
-                                <span className="block text-[14px] leading-snug text-muted">{routeSentence(o)}</span>
+                                <span className="block text-[14px] leading-snug text-muted">
+                                  {o.drive ? `${o.drive.min} min drive. ` : ""}
+                                  {routeSentence(o)}
+                                </span>
                               </span>
                               <ChevronRight className="plan-chevron mt-0.5" />
                             </button>

@@ -20,6 +20,8 @@ export interface ChatProfile {
   permitId?: string | null;
   classes?: string | null;
   commuteMin?: number | null;
+  /** For the planner's traffic lookup only: never put in the prompt. */
+  homeZip?: string | null;
 }
 
 export interface ToolTrace {
@@ -40,11 +42,11 @@ export async function runChat(history: ChatTurn[], profile: ChatProfile, now = n
     campusNow: describeCampusTime(now),
     rulesVersion: ACTIVE_RULES.version,
     rulesVerified: ACTIVE_RULES.verified,
-    profile,
+    profile: { permitId: profile.permitId, classes: profile.classes, commuteMin: profile.commuteMin },
     mapsEnabled: MAPS_GROUNDING_ENABLED,
   });
   const contents: Content[] = history.map((t) => ({ role: t.role, parts: [{ text: t.text }] }));
-  const ctx: ToolContext = { now, places: [], parkAndRideShown: false };
+  const ctx: ToolContext = { now, places: [], parkAndRideShown: false, commuteMin: profile.commuteMin, homeZip: profile.homeZip };
   const traces: ToolTrace[] = [];
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {

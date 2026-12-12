@@ -3,15 +3,18 @@
 // lot is too far to walk. Bus times are SCHEDULED, not live.
 import { ACTIVE_RULES, BUS_ROUTES, LOTS } from "../data";
 import { distanceMeters, walkMinutes } from "../geo";
+import { CAMPUS_LABEL } from "../campus";
 import { checkPermit } from "../rules/engine";
 import { campusParts, campusTimeOnDay, parseHHMM } from "../time";
-import type { BusRoute, BusStop, LatLng, Lot, LotEstimate, LotStatus, Place, RulesFile } from "../types";
+import type { BusRoute, BusStop, Campus, DriveTime, LatLng, Lot, LotEstimate, LotStatus, Place, RulesFile } from "../types";
 
 export const MAX_WALK_MIN = 20;
 /** Walks longer than this are compared against the bus; the faster one wins. */
 export const BUS_CONSIDER_WALK_MIN = 12;
 const MAX_STOP_DISTANCE_M = 600;
 const BUFFER_MIN = 3;
+/** Smaller drive-time gaps between campuses aren't worth mentioning. */
+const NOTE_DRIVE_GAP_MIN = 3;
 const STATUS_PENALTY: Record<LotStatus, number> = { green: 0, yellow: 4, gray: 6, red: 30 };
 
 export interface BusLeg {
@@ -38,6 +41,8 @@ export interface TripOption {
   mode: "walk" | "bus";
   walkMin: number;
   bus: BusLeg | null;
+  /** Drive from the student's town to this lot's campus, with traffic. Null when unknown. */
+  drive: DriveTime | null;
   /** Be parked by this time (ISO) to make class. */
   parkBy: string;
   /** Minutes from parked to arriving at the building. */
@@ -129,6 +134,8 @@ export interface PlanInput {
   lots?: Lot[];
   routes?: BusRoute[];
   rules?: RulesFile;
+  /** Drive time to every campus the plan could pick, or omitted to rank without driving. */
+  drives?: Map<Campus, DriveTime> | null;
 }
 
 export function planTrip({
@@ -139,9 +146,12 @@ export function planTrip({
   lots = LOTS,
   routes = BUS_ROUTES,
   rules = ACTIVE_RULES,
+  drives,
 }: PlanInput): TripPlan {
   const notes: string[] = [];
   const options: TripOption[] = [];
+  // Only the difference between campuses matters for ranking, so the shortest drive costs nothing.
+  const shortestDrive = drives?.size ? Math.min(...[...drives.values()].map((d) => d.min)) : 0;
   // Eligibility is checked for roughly when the student will be parking.
   const parkingTime = new Date(arriveBy.getTime() - 15 * 60_000);
 
@@ -161,6 +171,7 @@ export function planTrip({
       confidence: est?.confidence ?? 0,
       walkMin: walk,
       permitVerified: permit.verified,
+      drive: drives?.get(lot.campus) ?? null,
     };
     const walkOption: Omit<TripOption, "score"> | null =
       walk <= MAX_WALK_MIN
@@ -186,7 +197,10 @@ export function planTrip({
     const option = busOption && (!walkOption || busOption.totalMin < walkOption.totalMin) ? busOption : walkOption;
     // Lots too far to walk with no fitting bus are left out silently: in the evening
     // flex hours that is most of the other campuses.
-    if (option) options.push({ ...option, score: option.totalMin + STATUS_PENALTY[status] });
+    if (option) {
+      const extraDrive = option.drive ? option.drive.min - shortestDrive : 0;
+      options.push({ ...option, score: option.totalMin + STATUS_PENALTY[status] + extraDrive });
+    }
   }
 
   if (!options.length) {
@@ -195,6 +209,14 @@ export function planTrip({
   const usual = [...options].sort((a, b) => a.walkMin - b.walkMin)[0] ?? null;
   const ranked = [...options].sort((a, b) => a.score - b.score);
   const recommended = ranked[0] ?? null;
+  // Say so when the drive is what decided it: the student would otherwise expect a closer lot.
+  const extraOf = (o: TripOption) => (o.drive ? o.drive.min - shortestDrive : 0);
+  const withoutDrive = [...options].sort((a, b) => a.score - extraOf(a) - (b.score - extraOf(b)))[0];
+  if (recommended && withoutDrive.lotId !== recommended.lotId) {
+    const saved = extraOf(withoutDrive) - extraOf(recommended);
+    const campusOf = (o: TripOption) => CAMPUS_LABEL[lots.find((l) => l.id === o.lotId)!.campus];
+    if (saved >= NOTE_DRIVE_GAP_MIN) notes.push(`Picked partly for the drive: ${campusOf(recommended)} is ${saved} minutes quicker to drive to than ${campusOf(withoutDrive)}.`);
+  }
   const parkAndRide =
     !!usual && !!recommended && recommended.lotId !== usual.lotId && (usual.status === "red" || usual.status === "yellow");
 

@@ -59,7 +59,7 @@ export const FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "plan_park_or_ride",
     description:
-      "Plan where to park to reach a building (or a lat/lng point) by a time: checks permit eligibility for every lot, congestion, walking time, and the scheduled campus bus fallback. Returns the usual lot, the recommendation, alternatives, and a park-by time.",
+      "Plan where to park to reach a building (or a lat/lng point) by a time: checks permit eligibility for every lot, congestion, walking time, the scheduled campus bus fallback, and the drive with traffic when the student saved their town. Returns the usual lot, the recommendation, alternatives, a park-by time, and when to leave home (leaveByLocal) if known.",
     parametersJsonSchema: {
       type: "object",
       properties: {
@@ -93,6 +93,8 @@ export interface ToolContext {
   places: MapsPlace[];
   /** Set when a plan recommended park-and-ride (logged as a metric). */
   parkAndRideShown: boolean;
+  commuteMin?: number | null;
+  homeZip?: string | null;
 }
 
 type Args = Record<string, unknown>;
@@ -134,9 +136,17 @@ export async function runTool(name: string, args: Args, ctx: ToolContext): Promi
       const point = typeof args.lat === "number" && typeof args.lng === "number" ? { lat: args.lat, lng: args.lng } : null;
       if (!permitId || (!destination && !point)) return { error: "permit_id and a destination (building or lat/lng) are required" };
       const arriveBy = resolveTime(str(args.arrive_by), ctx.now);
-      const { plan } = await recommend({ permitId, destination, destinationPoint: point, arriveBy, now: ctx.now });
+      const { plan, leaveBy } = await recommend({
+        permitId,
+        destination,
+        destinationPoint: point,
+        arriveBy,
+        commuteMin: ctx.commuteMin,
+        homeZip: ctx.homeZip,
+        now: ctx.now,
+      });
       if (plan.parkAndRide) ctx.parkAndRideShown = true;
-      return { ...plan, arriveByLocal: describeCampusTime(arriveBy) };
+      return { ...plan, arriveByLocal: describeCampusTime(arriveBy), leaveByLocal: leaveBy ? describeCampusTime(new Date(leaveBy)) : null };
     }
     case "ask_maps": {
       if (!MAPS_GROUNDING_ENABLED) return { error: "Maps grounding is disabled" };
